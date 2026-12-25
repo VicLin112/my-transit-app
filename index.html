@@ -79,7 +79,6 @@
     .place-info { display: flex; flex-direction: column; }
     .place-name { font-weight: 600; font-size: 14px; }
     .place-detail { font-size: 12px; color: #64748b; margin-top: 2px; }
-    .live-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     .live-meta { font-size: 12px; color: #64748b; margin-top: 6px; }
     .transit-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
     .transit-item {
@@ -101,6 +100,14 @@
       padding: 2px 7px;
       border-radius: 5px;
     }
+    .subroute-tag {
+      background: #fef3c7;
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
     .dir-tag { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
     .dir-out { background: #dbeafe; color: #1d4ed8; }
     .dir-in  { background: #ffedd5; color: #c2410c; }
@@ -118,7 +125,7 @@
     .eta-arriving { background: #fee2e2; color: #b91c1c; }
     .eta-soon { background: #dcfce7; color: #15803d; }
     .muted-msg { font-size: 13px; color: #64748b; text-align: center; padding: 14px 0; }
-    .err-msg { font-size: 13px; color: #dc2626; padding: 10px; background: #fef2f2; border-radius: 8px; }
+    .err-msg { font-size: 13px; color: #dc2626; padding: 10px; background: #fef2f2; border-radius: 8px; line-height: 1.5; }
     .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .chip {
       display: inline-flex;
@@ -160,7 +167,7 @@
     </div>
   </div>
 
-  <!-- 2. 起迄點轉乘規劃（Top 3 方案 ＋ 雙模式 ＋ 晚間 21:00 後返程優先） -->
+  <!-- 2. 起迄點轉乘規劃（Top 3 方案 ＋ 雙模式 ＋ 自動轉乘站 ＋ 晚間優先） -->
   <div class="card">
     <h3 style="margin-bottom:8px;">🗺️ 起迄點轉乘規劃（Top 3 建議）</h3>
     <div class="row">
@@ -173,12 +180,14 @@
         <option value="家">起點：家（十六坑）</option>
         <option value="公司">起點：公司（中原站）</option>
         <option value="地研">起點：地研（忠孝新生）</option>
+        <option value="台北家">起點：台北家（萬隆）</option>
         <option value="大C">起點：大C（南京復興）</option>
         <option value="小C">起點：小C（民權西路）</option>
         <option value="年會">起點：年會（南港展覽館）</option>
       </select>
       <select id="planDestSelect" style="flex:1;">
         <option value="地研">終點：地研（忠孝新生）</option>
+        <option value="台北家">終點：台北家（萬隆）</option>
         <option value="公司">終點：公司（中原站）</option>
         <option value="大C">終點：大C（南京復興）</option>
         <option value="小C">終點：小C（民權西路）</option>
@@ -194,7 +203,7 @@
 
     <button id="calcPlanBtn" style="margin-top:10px; width:100%;">計算 Top 3 即時規劃建議</button>
     <div class="live-meta">
-      自動套用：601/787 八堵國小下車步行、606/R86 直達八堵火車站、1061/1062/1088 國道直達台北/南港轉捷運。<br />
+      自動依終點判別轉乘站（起點站座位／時間優先）；區分 1061/1062 經暖暖區公所繞路時間。<br />
       21:00 後從大C/小C回家優先排 1061/1062/1088（趕不上或 22:00 後等太久自動略過）。
     </div>
     <div id="planResult" class="transit-list">
@@ -202,12 +211,9 @@
     </div>
   </div>
 
-  <!-- 3. 即時動態查詢（全部按了才更新） -->
+  <!-- 3. 即時動態查詢（按了才更新） -->
   <div class="card">
-    <div class="live-header">
-      <h3 style="margin:0;">🚌 即時動態查詢（按了才更新）</h3>
-      <button id="refreshLiveBtn" style="padding:6px 10px; font-size:13px;">查詢當前分頁</button>
-    </div>
+    <h3 style="margin:0 0 10px;">🚌 即時動態查詢（按了才更新）</h3>
 
     <div class="row" style="margin-bottom:10px;">
       <button class="tab-btn active" data-tab="keelung">基隆公車</button>
@@ -322,7 +328,7 @@
     <div id="placeStatus"></div>
   </div>
 
-  <!-- 5. 個人轉乘參數 -->
+  <!-- 5. 個人轉乘參數（皆為動態變數，雲端同步） -->
   <div id="settingsCard" class="card hidden">
     <h3>⚙️ 個人轉乘參數</h3>
     <label>步行倍率 (1.0 = 正常，1.2 = 輕鬆走)</label>
@@ -555,13 +561,23 @@
     window.renderKlRouteChips();
   </script>
 
-  <!-- 核心：規劃 + 全運具即時查詢 + localStorage 快取 + 站序排序 + 捷運分方向 + 台鐵 4 端點診斷 + 晚間 21:00 後優先 1061/1062/1088 -->
+  <!-- 核心：規劃 + 倒推排序重寫 + 完整防呆 + 自動轉乘站 + 支線繞路加權 + 防 429 重試 + 台鐵 4 端點診斷 -->
   <script>
     const PROXY_URL = "https://tdx-proxy.viclin112.workers.dev";
     const ROUTE_META_KEY = "yojun_route_meta_cache_v1";
     const STOP_SEQ_KEY = "yojun_stop_seq_cache_v1";
 
-    // 1. 公車起迄站與站牌順序永久快取
+    // 1. 通用 fetch（遇 HTTP 429 自動等待 1.2 秒重試一次）
+    async function fetchWithRetry(url, retryMs = 1200) {
+      let res = await fetch(url);
+      if (res.status === 429) {
+        await new Promise(r => setTimeout(r, retryMs));
+        res = await fetch(url);
+      }
+      return res;
+    }
+
+    // 2. 公車起迄站與站牌順序快取
     const routeMetaCache = {};
     const stopSeqCache = {};
     try { Object.assign(routeMetaCache, JSON.parse(localStorage.getItem(ROUTE_META_KEY) || "{}")); } catch (e) {}
@@ -580,7 +596,7 @@
       if (routeMetaCache[key]) return routeMetaCache[key];
       try {
         const path = `/v2/Bus/Route/${type}/${encodeURIComponent(route)}?$format=JSON`;
-        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+        const res = await fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
         if (!res.ok) return null;
         const data = await res.json();
         const target = Array.isArray(data) ? (data.find(r => r.RouteName?.Zh_tw === route) || data[0]) : null;
@@ -598,7 +614,7 @@
       if (stopSeqCache[key]) return stopSeqCache[key];
       try {
         const path = `/v2/Bus/StopOfRoute/${type}/${encodeURIComponent(route)}?$format=JSON`;
-        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+        const res = await fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
         if (!res.ok) return null;
         const data = await res.json();
         const map = { 0: {}, 1: {} };
@@ -619,7 +635,7 @@
       return null;
     }
 
-    // 2. 狀態變數
+    // 3. 狀態變數
     let planMode = "depart";
     let activeTab = "keelung";
     let klDir = 0;
@@ -651,10 +667,6 @@
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     }
-    function getSafeDefaultArriveTime() {
-      const d = new Date(Date.now() + 60 * 60 * 1000);
-      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    }
     function formatBusEta(item) {
       if (item.EstimateTime !== undefined) {
         const mins = Math.floor(item.EstimateTime / 60);
@@ -671,7 +683,7 @@
       return !excluded.some(k => typeName.includes(k));
     }
 
-    // 3. 路線轉乘規則
+    // 4. 路線轉乘規則與終點自動判別轉乘站
     const BUS_XFER_RULE = {
       "601":  { isDirect: false, dropStop: "八堵國小",   busRideMin: 12, walkToRailMin: 6 },
       "787":  { isDirect: false, dropStop: "八堵國小",   busRideMin: 12, walkToRailMin: 6 },
@@ -684,55 +696,50 @@
     };
 
     const DEST_MRT_MAP = {
-      "地研": { xferStation: "南港站", railRideMin: 20, mrtName: "板南線往忠孝新生", mrtRideMin: 14 },
-      "公司": { xferStation: "南港/板橋", railRideMin: 38, mrtName: "環狀線往中原", mrtRideMin: 12 },
-      "大C":  { xferStation: "松山/南港", railRideMin: 18, mrtName: "松山新店線往南京復興", mrtRideMin: 10 },
-      "小C":  { xferStation: "臺北站", railRideMin: 30, mrtName: "淡水信義線往民權西路", mrtRideMin: 7 },
-      "年會": { xferStation: "南港站", railRideMin: 20, mrtName: "板南線往南港展覽館", mrtRideMin: 4 }
+      "台北家": { xferStation: "松山站（綠線起點，易有座位）", railRideMin: 25, mrtName: "松山新店線（G）直達萬隆", mrtRideMin: 24 },
+      "地研":   { xferStation: "南港站（近起點站，易有座位）", railRideMin: 20, mrtName: "板南線（BL）往忠孝新生", mrtRideMin: 14 },
+      "年會":   { xferStation: "南港站（僅 1 站）", railRideMin: 20, mrtName: "板南線（BL）往南港展覽館", mrtRideMin: 4 },
+      "大C":    { xferStation: "松山站（綠線起點，易有座位）", railRideMin: 25, mrtName: "松山新店線（G）往南京復興", mrtRideMin: 8 },
+      "小C":    { xferStation: "臺北站（時間優先，轉紅線快）", railRideMin: 30, mrtName: "淡水信義線（R）往民權西路", mrtRideMin: 7 },
+      "公司":   { xferStation: "板橋站（轉環狀線順）", railRideMin: 38, mrtName: "環狀線（Y）往中原", mrtRideMin: 12 }
     };
 
-    // 4. 晚間 21:00 後：大C/小C 回家優先排 1061 / 1062 / 1088（含趕不上不硬排防呆）
-    const RETURN_EXPRESS_ROUTES = ["1061", "1062", "1088"];
-
-    function getMoveToExpressStopMin(origin, walkRatio) {
-      const baseMin = origin === "小C" ? 18 : 12;
-      return Math.ceil(baseMin * walkRatio);
+    // 5. 倒推模式智慧預設時間與最低車程估計
+    function getEstimatedMinTrip(origin, dest, walkRatio) {
+      let base = 60;
+      if ((origin === "家" && dest === "公司") || (origin === "公司" && dest === "家")) base = 90;
+      else if (dest === "台北家" || origin === "台北家") base = 70;
+      else if (["地研", "大C", "小C"].includes(dest) || ["地研", "大C", "小C"].includes(origin)) base = 75;
+      else if (dest === "年會" || origin === "年會") base = 55;
+      return Math.ceil(base * Math.max(1, (walkRatio || 1.1) / 1.1));
     }
 
-    function applyNightReturnPriority(busCandidates, origin, dest, walkRatio) {
+    function getSmartArriveTime() {
+      const origin = document.getElementById("planOriginSelect")?.value || "";
+      const dest = document.getElementById("planDestSelect")?.value || "";
+      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
+      const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
+      const d = new Date(Date.now() + (minTrip + 10) * 60 * 1000);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function refreshArriveInputIfNeeded() {
+      if (planMode !== "arrive") return;
+      const input = document.getElementById("planArriveTime");
+      if (!input) return;
+      const origin = document.getElementById("planOriginSelect")?.value || "";
+      const dest = document.getElementById("planDestSelect")?.value || "";
+      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
+      const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
       const now = new Date();
-      const hour = now.getHours();
-      const isNight = hour >= 21;
-      const isFromC = (origin === "大C" || origin === "小C");
-      const isToHome = (dest === "家");
-
-      if (!isNight || !isFromC || !isToHome) return busCandidates.slice(0, 3);
-
-      const minCatchWait = getMoveToExpressStopMin(origin, walkRatio);
-      const maxAcceptableWait = hour >= 22 ? 35 : 40;
-
-      const catchable = busCandidates.filter(bus => {
-        if (!RETURN_EXPRESS_ROUTES.includes(bus.route)) return true;
-        if (bus.isFallback) return false;
-        return bus.waitMin >= minCatchWait && bus.waitMin <= maxAcceptableWait;
-      });
-
-      catchable.sort((a, b) => {
-        const aIdx = RETURN_EXPRESS_ROUTES.indexOf(a.route);
-        const bIdx = RETURN_EXPRESS_ROUTES.indexOf(b.route);
-        const aIsExp = aIdx !== -1;
-        const bIsExp = bIdx !== -1;
-
-        if (aIsExp && !bIsExp) return -1;
-        if (!aIsExp && bIsExp) return 1;
-        if (aIsExp && bIsExp && aIdx !== bIdx) return aIdx - bIdx;
-        return a.waitMin - b.waitMin;
-      });
-
-      return catchable.length > 0 ? catchable.slice(0, 3) : busCandidates.slice(0, 3);
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const selMin = hhmmToMin(input.value);
+      if (selMin === null || selMin <= nowMin + Math.floor(minTrip * 0.7)) {
+        input.value = getSmartArriveTime();
+      }
     }
 
-    // 5. 台鐵 4 端點診斷與多重備援
+    // 6. 台鐵 4 端點診斷與多重備援
     async function fetchTraTimetable(stationId) {
       const today = getTodayDateStr();
       const candidates = [
@@ -745,7 +752,7 @@
       const logs = [];
       for (const path of candidates) {
         try {
-          const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+          const res = await fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
           if (res.ok) {
             const json = await res.json();
             const root = Array.isArray(json) ? json[0] : (json.StationTimetables?.[0] || json);
@@ -762,19 +769,20 @@
       throw new Error(`台鐵端點全數失敗：${logs.join(" ｜ ")}`);
     }
 
-    // 6. 規劃器防 429：每條基隆公車間隔 200ms 依序抓取
+    // 7. 規劃器防 429：每條基隆公車間隔 250ms 依序抓取，並保留 SubRouteName
     async function loadKlSequentiallyForPlan() {
       const routes = (window.myKeelungRoutes || []).slice(0, 8);
       const collected = [];
       for (const { route, type } of routes) {
         const path = `/v2/Bus/EstimatedTimeOfArrival/${type}/${encodeURIComponent(route)}?$format=JSON`;
         try {
-          const r = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+          const r = await fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
           if (r.ok) {
             const data = await r.json();
             (Array.isArray(data) ? data : []).forEach(item => {
               collected.push({
                 route,
+                subRoute: item.SubRouteName?.Zh_tw || "",
                 stopName: item.StopName?.Zh_tw || "",
                 direction: item.Direction,
                 EstimateTime: item.EstimateTime
@@ -782,30 +790,31 @@
             });
           }
         } catch (e) {}
-        await new Promise(resolve => setTimeout(resolve, 200));
+        await new Promise(resolve => setTimeout(resolve, 250));
       }
       return collected;
     }
 
-    // 7. 起迄點轉乘規劃（倒推防呆 ＋ 防 429 ＋ 台鐵不中斷 ＋ 晚間優先 1061/1062/1088）
+    // 8. 晚間 21:00 後返程優先規則（1061 / 1062 / 1088，趕不上或空窗太久不硬排）
+    const RETURN_EXPRESS_ROUTES = ["1061", "1062", "1088"];
+
+    function getMoveToExpressStopMin(origin, walkRatio) {
+      const baseMin = origin === "小C" ? 18 : 12;
+      return Math.ceil(baseMin * walkRatio);
+    }
+
+    // 9. 起迄點轉乘規劃（依最終抵達時間計算並排序 ＋ 支線繞路加權 ＋ 倒推模式最接近目標時間排第一）
     document.querySelectorAll("[data-plan-mode]").forEach(btn => {
       btn.addEventListener("click", () => {
         planMode = btn.dataset.planMode;
         document.querySelectorAll("[data-plan-mode]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         document.getElementById("planArriveRow").style.display = planMode === "arrive" ? "flex" : "none";
-
-        if (planMode === "arrive") {
-          const input = document.getElementById("planArriveTime");
-          const now = new Date();
-          const nowMin = now.getHours() * 60 + now.getMinutes();
-          const selMin = hhmmToMin(input?.value);
-          if (input && (selMin === null || selMin <= nowMin)) {
-            input.value = getSafeDefaultArriveTime();
-          }
-        }
+        if (planMode === "arrive") refreshArriveInputIfNeeded();
       });
     });
+    document.getElementById("planOriginSelect")?.addEventListener("change", refreshArriveInputIfNeeded);
+    document.getElementById("planDestSelect")?.addEventListener("change", refreshArriveInputIfNeeded);
 
     document.getElementById("calcPlanBtn").addEventListener("click", async () => {
       const origin = document.getElementById("planOriginSelect").value;
@@ -817,22 +826,41 @@
         return;
       }
 
-      const now = new Date();
-      const nowTotalMin = now.getHours() * 60 + now.getMinutes();
-
-      if (planMode === "arrive") {
-        const input = document.getElementById("planArriveTime");
-        const selMin = hhmmToMin(input?.value);
-        if (selMin === null || selMin <= nowTotalMin) {
-          resEl.innerHTML = `<div class="err-msg">⚠️ 設定的目標時間（${input?.value || "未填"}）已經過了，請重新選擇晚於現在的時間！</div>`;
-          return;
-        }
-      }
-
       const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
       const railBuffer = parseInt(document.getElementById("railBufferMin")?.value, 10) || 3;
       const busBuffer = parseInt(document.getElementById("busBufferMin")?.value, 10) || 5;
       const timeWindow = parseInt(document.getElementById("timeWindowMin")?.value, 10) || 30;
+
+      const now = new Date();
+      const nowTotalMin = now.getHours() * 60 + now.getMinutes();
+      const hour = now.getHours();
+
+      let targetArrMin = null;
+      if (planMode === "arrive") {
+        const input = document.getElementById("planArriveTime");
+        targetArrMin = hhmmToMin(input?.value);
+        const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
+
+        if (targetArrMin === null || targetArrMin <= nowTotalMin) {
+          resEl.innerHTML = `<div class="err-msg">⚠️ 設定的目標時間（${input?.value || "未填"}）已經過了，建議改設 <strong>${getSmartArriveTime()}</strong> 之後。</div>`;
+          return;
+        }
+        const remaining = targetArrMin - nowTotalMin;
+        if (remaining < minTrip) {
+          const suggested = getSmartArriveTime();
+          resEl.innerHTML = `
+            <div class="err-msg">
+              ⚠️ 距離目標時間（${input.value}）只剩 <strong>${remaining} 分鐘</strong>。<br />
+              「${origin} → ${dest}」通常至少需要約 <strong>${minTrip} 分鐘</strong>，現在出發可能來不及。<br />
+              <button type="button" id="applySmartTimeBtn" style="margin-top:8px; padding:5px 10px; font-size:12px;">一鍵套用建議時間 ${suggested}</button>
+            </div>`;
+          document.getElementById("applySmartTimeBtn")?.addEventListener("click", () => {
+            input.value = suggested;
+            resEl.innerHTML = `<div class="muted-msg">已更新為建議時間 ${suggested}，請再按一次「計算 Top 3 即時規劃建議」</div>`;
+          });
+          return;
+        }
+      }
 
       resEl.innerHTML = `<div class="muted-msg">正在抓取即時公車與台鐵八堵站班次，整理 Top 3 方案...</div>`;
 
@@ -856,85 +884,151 @@
         cachedKlData = await loadKlSequentiallyForPlan();
       }
 
-      const mrtInfo = DEST_MRT_MAP[dest] || { xferStation: "南港站", railRideMin: 20, mrtName: `捷運往${dest}`, mrtRideMin: 12 };
+      const mrtInfo = DEST_MRT_MAP[dest] || { xferStation: "南港站", railRideMin: 20, mrtName: `捷運往${dest}`, mrtRideMin: 15 };
 
-      let allBusCandidates = (cachedKlData || [])
+      let rawBusCandidates = (cachedKlData || [])
         .filter(item => item.stopName.includes("十六坑") && item.EstimateTime !== undefined && item.EstimateTime >= 0)
         .map(item => ({ ...item, waitMin: Math.round(item.EstimateTime / 60) }))
-        .filter(item => planMode === "arrive" || item.waitMin <= timeWindow)
-        .sort((a, b) => a.waitMin - b.waitMin);
+        .filter(item => planMode === "arrive" || item.waitMin <= timeWindow);
 
-      if (allBusCandidates.length === 0) {
-        allBusCandidates.push(
-          { route: "R86", waitMin: 5, isFallback: true },
-          { route: "601", waitMin: 15, isFallback: true },
-          { route: "1062", waitMin: 25, isFallback: true }
-        );
+      if (rawBusCandidates.length === 0) {
+        rawBusCandidates = [
+          { route: "R86", subRoute: "", waitMin: 5, isFallback: true },
+          { route: "601", subRoute: "", waitMin: 15, isFallback: true },
+          { route: "1062", subRoute: "", waitMin: 25, isFallback: true }
+        ];
       }
 
-      const busCandidates = applyNightReturnPriority(allBusCandidates, origin, dest, walkRatio);
+      // 晚間 21:00 後大C/小C回家：濾掉確定趕不上或空窗太久的國道客運
+      const isNightReturnC = (hour >= 21 && (origin === "大C" || origin === "小C") && dest === "家");
+      if (isNightReturnC) {
+        const minCatchWait = getMoveToExpressStopMin(origin, walkRatio);
+        const maxAcceptableWait = hour >= 22 ? 35 : 40;
+        const filtered = rawBusCandidates.filter(bus => {
+          if (!RETURN_EXPRESS_ROUTES.includes(bus.route)) return true;
+          if (bus.isFallback) return false;
+          return bus.waitMin >= minCatchWait && bus.waitMin <= maxAcceptableWait;
+        });
+        if (filtered.length > 0) rawBusCandidates = filtered;
+      }
 
-      const targetArrMin = planMode === "arrive"
-        ? hhmmToMin(document.getElementById("planArriveTime").value || "18:30")
-        : null;
+      // 先幫每一班計算完整的「預估最終抵達時間」，包含 1061/1062 經暖暖區公所繞路加權
+      let evaluated = rawBusCandidates.map(bus => {
+        const rule = BUS_XFER_RULE[bus.route] || { isDirect: false, dropStop: "八堵火車站", busRideMin: 13, walkToRailMin: 3 };
+        const isViaDistrictOffice = (bus.subRoute || "").includes("區公所");
+        const rideMin = rule.busRideMin + (isViaDistrictOffice ? 10 : 0);
+        const walkMin = Math.ceil(rule.walkToRailMin * walkRatio);
+        const departMin = nowTotalMin + bus.waitMin;
+
+        let matchedTrain = null;
+        let finalArrMin = 0;
+
+        if (rule.isDirect) {
+          finalArrMin = departMin + rideMin + walkMin + railBuffer + mrtInfo.mrtRideMin;
+        } else {
+          const arriveBaduMin = departMin + rideMin + walkMin + busBuffer;
+          matchedTrain = allTrains.find(t => t.depMin >= arriveBaduMin) || null;
+          finalArrMin = (matchedTrain ? matchedTrain.depMin : arriveBaduMin + 10) + mrtInfo.railRideMin + railBuffer + mrtInfo.mrtRideMin;
+        }
+
+        return {
+          ...bus,
+          rule,
+          isViaDistrictOffice,
+          rideMin,
+          walkMin,
+          departMin,
+          matchedTrain,
+          finalArrMin
+        };
+      });
+
+      // 排序邏輯：
+      if (isNightReturnC) {
+        // 晚間 21:00 後大C/小C回家：國道直達優先置頂，其次比最終抵達時間
+        evaluated.sort((a, b) => {
+          const aIdx = RETURN_EXPRESS_ROUTES.indexOf(a.route);
+          const bIdx = RETURN_EXPRESS_ROUTES.indexOf(b.route);
+          if (aIdx !== -1 && bIdx === -1) return -1;
+          if (aIdx === -1 && bIdx !== -1) return 1;
+          return a.finalArrMin - b.finalArrMin;
+        });
+      } else if (planMode === "arrive" && targetArrMin !== null) {
+        // 倒推模式：優先排「準時趕得上（finalArrMin <= targetArrMin）且最接近目標時間（最晚出發）」
+        evaluated.sort((a, b) => {
+          const aOnTime = a.finalArrMin <= targetArrMin;
+          const bOnTime = b.finalArrMin <= targetArrMin;
+          if (aOnTime && !bOnTime) return -1;
+          if (!aOnTime && bOnTime) return 1;
+          if (aOnTime && bOnTime) return b.finalArrMin - a.finalArrMin; // 越接近 target 越前面（如 18:15 排在 17:50 前）
+          return a.finalArrMin - b.finalArrMin; // 若都遲到，最快到的排前面
+        });
+      } else {
+        // 一般出發視窗：依「最早抵達終點」排序（避免早發車但繞經區公所反而晚到家排前面）
+        evaluated.sort((a, b) => a.finalArrMin - b.finalArrMin);
+      }
+
+      const top3 = evaluated.slice(0, 3);
+      const allLate = (planMode === "arrive" && targetArrMin !== null && top3.every(x => x.finalArrMin > targetArrMin));
 
       const badgeColors = ["#166534", "#1e40af", "#6b21a8"];
       const bgColors = ["#f0fdf4", "#eff6ff", "#faf5ff"];
       const bdColors = ["#bbf7d0", "#bfdbfe", "#e9d5ff"];
-      const titles = ["方案一（首選推薦）", "方案二（稍晚備選）", "方案三（寬鬆備選）"];
+      const titles = planMode === "arrive"
+        ? ["方案一（最接近目標／最晚出發）", "方案二（稍早備選）", "方案三（更早備選）"]
+        : ["方案一（最快抵達）", "方案二（次快備選）", "方案三（寬鬆備選）"];
 
-      const warnHtml = traWarnMsg
+      const warnHtml = (traWarnMsg
         ? `<div class="err-msg" style="font-size:12px; margin-bottom:4px;">⚠️ 台鐵暫無資料（已改用預估班距排程）：${traWarnMsg}</div>`
-        : "";
+        : "") +
+        (allLate
+          ? `<div class="err-msg" style="font-weight:700; margin-bottom:4px;">🚨 依目前即時班次，所有備選方案皆可能晚於目標時間，建議優先選方案一並提早出發。</div>`
+          : "");
 
-      resEl.innerHTML = warnHtml + busCandidates.map((bus, i) => {
-        const rule = BUS_XFER_RULE[bus.route] || { isDirect: false, dropStop: "八堵火車站", busRideMin: 13, walkToRailMin: 3 };
-        const walkMin = Math.ceil(rule.walkToRailMin * walkRatio);
-        const departMin = nowTotalMin + bus.waitMin;
-        const busTag = bus.isFallback ? "（預估）" : "（即時）";
+      resEl.innerHTML = warnHtml + top3.map((plan, i) => {
+        const busTag = plan.isFallback ? "（預估）" : "（即時）";
+        const subTag = plan.isViaDistrictOffice ? ` <span class="subroute-tag">經暖暖區公所（+10分）</span>` : "";
 
         let step2Html = "";
-        let finalArrMin = 0;
+        let step3Html = "";
 
-        if (rule.isDirect) {
-          finalArrMin = departMin + rule.busRideMin + walkMin + railBuffer + mrtInfo.mrtRideMin;
-          step2Html = `<div>② <strong>國道直達：</strong>一車直達免轉台鐵（車程約 ${rule.busRideMin} 分）</div>`;
+        if (plan.rule.isDirect) {
+          step2Html = `<div>② <strong>國道直達：</strong>一車直達免轉台鐵（預估車程約 ${plan.rideMin} 分）</div>`;
+          step3Html = `<div>③ <strong>捷運：</strong>轉乘 <strong>${mrtInfo.mrtName}</strong>（預估乘車約 ${mrtInfo.mrtRideMin} 分）</div>`;
         } else {
-          const arriveBaduMin = departMin + rule.busRideMin + walkMin + busBuffer;
-          const matchedTrain = allTrains.find(t => t.depMin >= arriveBaduMin) || null;
-          finalArrMin = (matchedTrain ? matchedTrain.depMin : arriveBaduMin + 10) + mrtInfo.railRideMin + railBuffer + mrtInfo.mrtRideMin;
-          const depText = matchedTrain ? (matchedTrain.DepartureTime || matchedTrain.ScheduledDepartureTime || "").slice(0, 5) : "";
-          step2Html = matchedTrain
-            ? `<div>② <strong>台鐵：</strong><strong>${matchedTrain.depMin - nowTotalMin} 分鐘後</strong>（${depText}）八堵站 <strong>${matchedTrain.TrainTypeName?.Zh_tw || ""} ${matchedTrain.TrainNo || ""} 次</strong>（TPASS）</div>`
-            : `<div>② <strong>台鐵：</strong>預估銜接八堵站區間車（候車約 10 分）</div>`;
+          const depText = plan.matchedTrain ? (plan.matchedTrain.DepartureTime || plan.matchedTrain.ScheduledDepartureTime || "").slice(0, 5) : "";
+          step2Html = plan.matchedTrain
+            ? `<div>② <strong>台鐵：</strong><strong>${plan.matchedTrain.depMin - nowTotalMin} 分鐘後</strong>（${depText}）八堵站 <strong>${plan.matchedTrain.TrainTypeName?.Zh_tw || ""} ${plan.matchedTrain.TrainNo || ""} 次</strong> → <strong>${mrtInfo.xferStation}</strong> 下車（TPASS）</div>`
+            : `<div>② <strong>台鐵：</strong>預估銜接八堵站區間車 → <strong>${mrtInfo.xferStation}</strong> 下車（候車約 10 分）</div>`;
+          step3Html = `<div>③ <strong>捷運：</strong><strong>${mrtInfo.xferStation}</strong> 轉乘 <strong>${mrtInfo.mrtName}</strong>（預估乘車約 ${mrtInfo.mrtRideMin} 分）</div>`;
         }
 
-        let statusNote = `預估 <strong>${addMinutesToHHMM(finalArrMin, 0)}</strong> 抵達「${dest}」`;
+        let statusNote = `預估 <strong>${addMinutesToHHMM(plan.finalArrMin, 0)}</strong> 抵達「${dest}」`;
         if (targetArrMin !== null) {
-          const diff = targetArrMin - finalArrMin;
+          const diff = targetArrMin - plan.finalArrMin;
           statusNote += diff >= 0
             ? ` <span style="color:#166534; font-weight:700;">（提早 ${diff} 分 ✅）</span>`
             : ` <span style="color:#dc2626; font-weight:700;">（可能晚 ${Math.abs(diff)} 分 ⚠️）</span>`;
         }
 
-        const dropNote = rule.dropStop === "八堵國小"
-          ? `至 <strong>八堵國小</strong> 下車，步行約 <strong>${walkMin} 分</strong>至八堵火車站`
-          : `至 <strong>${rule.dropStop}</strong> 下車，步行約 <strong>${walkMin} 分</strong>`;
+        const dropNote = plan.rule.dropStop === "八堵國小"
+          ? `至 <strong>八堵國小</strong> 下車，步行約 <strong>${plan.walkMin} 分</strong>至八堵火車站`
+          : `至 <strong>${plan.rule.dropStop}</strong> 下車，步行約 <strong>${plan.walkMin} 分</strong>`;
 
         return `
           <div class="transit-item" style="flex-direction:column; align-items:flex-start; gap:6px; background:${bgColors[i]}; border-color:${bdColors[i]};">
             <div style="font-size:14px; font-weight:700; color:${badgeColors[i]};">${titles[i]}｜${statusNote}</div>
             <div style="font-size:13px; color:#1e293b; line-height:1.6;">
-              <div>① <strong>${bus.waitMin} 分鐘後</strong> <strong>${bus.route}</strong>${busTag} → ${dropNote}</div>
+              <div>① <strong>${plan.waitMin} 分鐘後</strong> <strong>${plan.route}</strong>${busTag}${subTag} → ${dropNote}</div>
               ${step2Html}
-              <div>③ <strong>捷運：</strong>${mrtInfo.mrtName}（預計乘車約 ${mrtInfo.mrtRideMin} 分）</div>
+              ${step3Html}
             </div>
           </div>
         `;
       }).join("");
     });
 
-    // 8. 基隆公車（查全部／單一路線依站序）
+    // 10. 基隆公車（查全部／單一路線依站序，含支線標籤與防 429 重試）
     function renderKlList(ignoreStopFilter = false) {
       const container = document.getElementById("klList");
       const keyword = ignoreStopFilter ? "" : document.getElementById("klStopFilter").value.trim();
@@ -949,11 +1043,15 @@
         const eta = formatBusEta(item);
         const dirLabel = item.dirText || (item.direction === 0 ? "A → B" : "B → A");
         const dirCls = item.direction === 0 ? "dir-out" : "dir-in";
+        const subTag = (item.subRoute && item.subRoute !== item.route)
+          ? `<span class="subroute-tag">${item.subRoute}</span>`
+          : "";
         return `
           <div class="transit-item">
             <div class="transit-left">
               <div class="route-row">
                 <span class="route-badge">${item.route}</span>
+                ${subTag}
                 <span class="dir-tag ${dirCls}">${dirLabel}</span>
               </div>
               <div class="stop-title">${item.stopName}</div>
@@ -979,7 +1077,7 @@
         for (const { route, type } of routes) {
           const path = `/v2/Bus/EstimatedTimeOfArrival/${type}/${encodeURIComponent(route)}?$format=JSON`;
           const [res, meta] = await Promise.all([
-            fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`),
+            fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`),
             fetchBusRouteMeta(type, route)
           ]);
           if (res.ok) {
@@ -987,6 +1085,7 @@
             (Array.isArray(data) ? data : []).forEach(item => {
               collected.push({
                 route,
+                subRoute: item.SubRouteName?.Zh_tw || "",
                 stopName: item.StopName?.Zh_tw || "未知站牌",
                 direction: item.Direction,
                 dirText: meta
@@ -997,7 +1096,7 @@
               });
             });
           }
-          await new Promise(resolve => setTimeout(resolve, 150));
+          await new Promise(resolve => setTimeout(resolve, 250));
         }
         cachedKlData = collected;
         renderKlList(false);
@@ -1015,14 +1114,16 @@
       try {
         const path = `/v2/Bus/EstimatedTimeOfArrival/${target.type}/${encodeURIComponent(target.route)}?$format=JSON`;
         const [res, meta, seqMap] = await Promise.all([
-          fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`),
+          fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`),
           fetchBusRouteMeta(target.type, target.route),
           fetchStopSequenceMap(target.type, target.route)
         ]);
+        if (res.status === 429) throw new Error("請求過於頻繁（HTTP 429），請稍候 3～5 秒再點一次");
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         cachedKlData = (Array.isArray(data) ? data : []).map(item => ({
           route: target.route,
+          subRoute: item.SubRouteName?.Zh_tw || "",
           stopName: item.StopName?.Zh_tw || "未知站牌",
           direction: item.Direction,
           dirText: meta
@@ -1041,7 +1142,7 @@
       }
     };
 
-    // 9. 大台北捷運（自動依終點站分方向）
+    // 11. 大台北捷運（自動依終點站分方向）
     function renderMrtDirButtons() {
       const bar = document.getElementById("mrtDirBar");
       const dests = [...new Set(cachedMrtData.map(item => item.DestinationStationName?.Zh_tw).filter(Boolean))];
@@ -1101,7 +1202,7 @@
       try {
         const filter = encodeURIComponent(`LineID eq '${lineId}'`);
         const path = `/v2/Rail/Metro/LiveBoard/${system}?$filter=${filter}&$top=40&$format=JSON`;
-        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+        const res = await fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         cachedMrtData = Array.isArray(data) ? data : [];
@@ -1113,7 +1214,7 @@
       }
     }
 
-    // 10. 台鐵（TPASS 月票）
+    // 12. 台鐵（TPASS 月票）
     function renderTraList() {
       const container = document.getElementById("traList");
       const now = new Date();
@@ -1170,7 +1271,7 @@
       }
     }
 
-    // 11. 雙北公車（自動記憶起迄站與站牌順序）
+    // 13. 雙北公車（自動記憶起迄站與站牌順序）
     function renderTpList() {
       const container = document.getElementById("tpList");
       const filtered = cachedTpData.filter(item => item.Direction === tpDir);
@@ -1206,7 +1307,7 @@
       try {
         const path = `/v2/Bus/EstimatedTimeOfArrival/City/${city}/${encodeURIComponent(route)}?$format=JSON`;
         const [res, meta, seqMap] = await Promise.all([
-          fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`),
+          fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`),
           fetchBusRouteMeta(`City/${city}`, route),
           fetchStopSequenceMap(`City/${city}`, route)
         ]);
@@ -1228,7 +1329,7 @@
       }
     }
 
-    // 12. 常用地點連動起迄點下拉選單
+    // 14. 常用地點連動起迄點下拉選單
     function syncPlanSelectsFromDom() {
       const originSel = document.getElementById("planOriginSelect");
       const destSel = document.getElementById("planDestSelect");
@@ -1239,6 +1340,7 @@
         { label: "家", station: "十六坑" },
         { label: "公司", station: "中原站" },
         { label: "地研", station: "忠孝新生" },
+        { label: "台北家", station: "萬隆" },
         { label: "大C", station: "南京復興" },
         { label: "小C", station: "民權西路" },
         { label: "年會", station: "南港展覽館" }
@@ -1266,7 +1368,7 @@
       syncPlanSelectsFromDom();
     }
 
-    // 13. 事件綁定
+    // 15. 事件綁定
     document.querySelectorAll("[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
         activeTab = btn.dataset.tab;
@@ -1315,121 +1417,6 @@
     document.getElementById("loadKlBtn").addEventListener("click", loadKeelungBuses);
     document.getElementById("loadTraBtn").addEventListener("click", loadTraBoard);
     document.getElementById("loadTpBtn").addEventListener("click", loadTaipeiBus);
-    document.getElementById("refreshLiveBtn").addEventListener("click", () => {
-      if (activeTab === "keelung") {
-        if (window.selectedKlRoute) window.loadSingleKeelungRoute(window.selectedKlRoute);
-        else loadKeelungBuses();
-      } else if (activeTab === "mrt") {
-        if (activeMrtLine) loadMrtLine(activeMrtLine.system, activeMrtLine.lineId);
-        else alert("請先點選一條捷運路線");
-      } else if (activeTab === "tra") loadTraBoard();
-      else loadTaipeiBus();
-    });
-
-        // ---- 最完整防呆：倒推模式智慧預設 ＋ 過近/不可能趕上攔截 ＋ 全遲到提醒 ----
-    function getEstimatedMinTrip(origin, dest, walkRatio) {
-      let base = 60;
-      if (origin === "家" && dest === "公司") base = 90;
-      else if (origin === "公司" && dest === "家") base = 90;
-      else if (["地研", "大C", "小C"].includes(dest) || ["地研", "大C", "小C"].includes(origin)) base = 75;
-      else if (dest === "年會" || origin === "年會") base = 55;
-      return Math.ceil(base * Math.max(1, (walkRatio || 1.1) / 1.1));
-    }
-
-    function getSmartArriveTime() {
-      const origin = document.getElementById("planOriginSelect")?.value || "";
-      const dest = document.getElementById("planDestSelect")?.value || "";
-      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
-      const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
-      const d = new Date(Date.now() + (minTrip + 5) * 60 * 1000); // 多留 5 分鐘餘裕
-      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    }
-
-    function refreshArriveInputIfNeeded() {
-      if (planMode !== "arrive") return;
-      const input = document.getElementById("planArriveTime");
-      if (!input) return;
-      const origin = document.getElementById("planOriginSelect")?.value || "";
-      const dest = document.getElementById("planDestSelect")?.value || "";
-      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
-      const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
-
-      const now = new Date();
-      const nowMin = now.getHours() * 60 + now.getMinutes();
-      const selMin = hhmmToMin(input.value);
-
-      if (selMin === null || selMin <= nowMin + Math.floor(minTrip * 0.7)) {
-        input.value = getSmartArriveTime();
-      }
-    }
-
-    // 1. 切換模式或更換起迄點時，自動更新為合理的抵達時間
-    document.querySelectorAll("[data-plan-mode]").forEach(btn => {
-      btn.addEventListener("click", () => {
-        if (btn.dataset.planMode === "arrive") {
-          setTimeout(refreshArriveInputIfNeeded, 0);
-        }
-      });
-    });
-    document.getElementById("planOriginSelect")?.addEventListener("change", refreshArriveInputIfNeeded);
-    document.getElementById("planDestSelect")?.addEventListener("change", refreshArriveInputIfNeeded);
-
-    // 2. 按下計算前先做兩關檢查：時間已過 / 距離太近確定來不及
-    document.getElementById("calcPlanBtn")?.addEventListener("click", (e) => {
-      if (planMode !== "arrive") return;
-      const input = document.getElementById("planArriveTime");
-      const origin = document.getElementById("planOriginSelect")?.value || "";
-      const dest = document.getElementById("planDestSelect")?.value || "";
-      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
-      const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
-
-      const now = new Date();
-      const nowMin = now.getHours() * 60 + now.getMinutes();
-      const selMin = hhmmToMin(input?.value);
-      const resEl = document.getElementById("planResult");
-
-      if (selMin === null || selMin <= nowMin) {
-        e.stopImmediatePropagation();
-        resEl.innerHTML = `<div class="err-msg">⚠️ 設定的目標時間（${input?.value || "未填"}）已經過了，請重新選擇晚於現在的時間（建議至少設在 <strong>${getSmartArriveTime()}</strong> 之後）。</div>`;
-        return;
-      }
-
-      const remaining = selMin - nowMin;
-      if (remaining < minTrip) {
-        e.stopImmediatePropagation();
-        resEl.innerHTML = `
-          <div class="err-msg">
-            ⚠️ 距離目標時間（${input.value}）只剩 <strong>${remaining} 分鐘</strong>。<br />
-            「${origin} → ${dest}」通常至少需要約 <strong>${minTrip} 分鐘</strong>，現在出發已來不及。<br />
-            建議改設 <strong>${getSmartArriveTime()}</strong> 以後，或點此直接套用：
-            <button type="button" id="applySmartTimeBtn" style="margin-top:8px; padding:5px 10px; font-size:12px;">套用建議時間 ${getSmartArriveTime()}</button>
-          </div>`;
-        document.getElementById("applySmartTimeBtn")?.addEventListener("click", () => {
-          input.value = getSmartArriveTime();
-          resEl.innerHTML = `<div class="muted-msg">已更新為建議時間 ${input.value}，請再按一次「計算 Top 3 即時規劃建議」</div>`;
-        });
-      }
-    }, true);
-
-    // 3. 計算結果出來後，如果 3 個方案全部都遲到，自動在最上方補一條醒目總結
-    const planResultBox = document.getElementById("planResult");
-    if (planResultBox) {
-      new MutationObserver(() => {
-        if (planMode !== "arrive") return;
-        const cards = planResultBox.querySelectorAll(".transit-item");
-        if (cards.length === 0) return;
-        const lateCards = [...cards].filter(c => c.textContent.includes("可能晚"));
-        if (lateCards.length === cards.length && !planResultBox.querySelector("#allLateBanner")) {
-          const banner = document.createElement("div");
-          banner.id = "allLateBanner";
-          banner.className = "err-msg";
-          banner.style.fontWeight = "700";
-          banner.textContent = "🚨 依目前即時班次，所有備選方案皆可能遲到，建議優先選方案一並提早出門。";
-          planResultBox.prepend(banner);
-        }
-      }).observe(planResultBox, { childList: true });
-    }
-
   </script>
 </body>
 </html>
