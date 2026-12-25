@@ -1,43 +1,253 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-<head><meta charset="UTF-8"><title>台鐵 XML 轉八堵站 JSON</title></head>
-<body style="font-family:sans-serif; padding:20px;">
-  <h3>上傳台鐵 XML 班表，抽出八堵站 (0920) 往臺北 (TPASS 可搭)</h3>
-  <input type="file" id="fileInput" accept=".xml,.txt" />
-  <br><br>
-  <button id="copyBtn" style="padding:8px 16px;">複製結果 JSON</button>
-  <pre id="out" style="background:#f1f5f9; padding:12px; margin-top:12px; max-height:400px; overflow:auto;"></pre>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>台鐵 XML 轉 JSON 工具（八堵/暖暖雙向）</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif;
+      max-width: 820px;
+      margin: 24px auto;
+      padding: 0 16px 48px;
+      background: #f8fafc;
+      color: #0f172a;
+    }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      margin-bottom: 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      padding: 9px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    button.secondary { background: #475569; }
+    button.success { background: #059669; }
+    label { font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
+    textarea {
+      width: 100%;
+      height: 360px;
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      box-sizing: border-box;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+    .stats { font-size: 13px; color: #334155; margin-top: 10px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2 style="margin:0 0 6px;">🚆 台鐵 XML → JSON 解析器</h2>
+    <div style="font-size:13px; color:#64748b;">
+      保留順／逆行且有停靠 <strong>八堵 (0920)</strong> 或 <strong>暖暖 (0930)</strong> 的列車；下次改班表直接重選 XML 即可。
+    </div>
+    <div class="row">
+      <input type="file" id="xmlFileInput" accept=".xml,.txt" />
+      <label><input type="checkbox" id="onlyTpassChk" checked /> 僅保留 TPASS 適用車種</label>
+      <label><input type="checkbox" id="onlyEverydayChk" /> 僅保留每日行駛 (Everyday=Y)</label>
+      <button id="parseBtn">開始解析</button>
+      <button id="copyBtn" class="secondary">複製 JSON</button>
+      <button id="downloadBtn" class="success">下載 tra_badu_nuannuan.json</button>
+    </div>
+    <div id="stats" class="stats">尚未載入檔案</div>
+    <textarea id="jsonOutput" placeholder="解析後的 JSON 會顯示在這裡..."></textarea>
+  </div>
 
   <script>
-    document.getElementById("fileInput").addEventListener("change", async (e) => {
-      const file = e.target.files[0];
+    const TARGET_STATIONS = new Set(["0920", "0930"]);
+    const KEEP_STATIONS = new Set(["0900", "0920", "0930", "0980", "0990", "1000", "1020"]);
+
+    // 常見 CarClass 對照（可依台鐵新代碼擴充）
+    const CAR_CLASS_MAP = {
+      "1100": { name: "自強", tpass: true },
+      "1101": { name: "自強", tpass: true },
+      "1102": { name: "自強", tpass: true },
+      "1103": { name: "自強", tpass: true },
+      "1105": { name: "普悠瑪", tpass: false },
+      "1106": { name: "觀光列車", tpass: false },
+      "1107": { name: "太魯閣", tpass: false },
+      "1108": { name: "新自強3000", tpass: false },
+      "1110": { name: "莒光", tpass: true },
+      "1120": { name: "復興", tpass: true },
+      "1131": { name: "區間", tpass: true },
+      "1132": { name: "區間快", tpass: true }
+    };
+
+    let rawXmlText = "";
+    let lastJsonText = "";
+
+    document.getElementById("xmlFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
       if (!file) return;
-      const text = await file.text();
-      const xml = new DOMParser().parseFromString(text, "text/xml");
-      const trains = [...xml.querySelectorAll("TrainInfo")];
-
-      const result = [];
-      for (const t of trains) {
-        const carClass = t.getAttribute("CarClass"); // 1131=區間, 1132=區間快, 1110=莒光, 1120=復興
-        const lineDir = t.getAttribute("LineDir");   // 2=逆行(往臺北/南下)
-        if (lineDir !== "2" || !["1131", "1132", "1110", "1120"].includes(carClass)) continue;
-
-        const stops = [...t.querySelectorAll("TimeInfo")];
-        const baduIdx = stops.findIndex(s => s.getAttribute("Station") === "0920");
-        if (baduIdx === -1 || baduIdx === stops.length - 1) continue; // 沒停八堵，或八堵就是終點站
-
-        const dep = stops[baduIdx].getAttribute("DEPTime").slice(0, 5);
-        const typeMap = { "1131": "區間", "1132": "區間快", "1110": "莒光", "1120": "復興" };
-        result.push({ TrainNo: t.getAttribute("Train"), type: typeMap[carClass] || "區間", dep });
-      }
-
-      result.sort((a, b) => a.dep.localeCompare(b.dep));
-      document.getElementById("out").textContent = "const STATIC_TRA_BADU_WEST = " + JSON.stringify(result, null, 2) + ";";
+      rawXmlText = await file.text();
+      document.getElementById("stats").textContent = `已載入：${file.name}（${(rawXmlText.length / 1024).toFixed(1)} KB），按「開始解析」。`;
+      runParse();
     });
 
-    document.getElementById("copyBtn").addEventListener("click", () => {
-      navigator.clipboard.writeText(document.getElementById("out").textContent);
-      alert("已複製！貼進 index.html 即可");
+    document.getElementById("parseBtn").addEventListener("click", runParse);
+
+    function trimHHMM(t) {
+      return (t || "").trim().slice(0, 5);
+    }
+
+    function classifyTrain(trainNo, carClass, note) {
+      const mapped = CAR_CLASS_MAP[carClass] || { name: `車種${carClass || ""}`, tpass: true };
+      const noteStr = note || "";
+      const blockedByNote = ["新自強", "3000", "普悠瑪", "太魯閣", "觀光", "團體", "專列"].some(k => noteStr.includes(k));
+      return {
+        typeName: mapped.name,
+        tpassOk: mapped.tpass && !blockedByNote
+      };
+    }
+
+    function runParse() {
+      const statsEl = document.getElementById("stats");
+      if (!rawXmlText.trim()) {
+        statsEl.textContent = "請先選擇台鐵 XML/TXT 檔案。";
+        return;
+      }
+
+      const onlyTpass = document.getElementById("onlyTpassChk").checked;
+      const onlyEveryday = document.getElementById("onlyEverydayChk").checked;
+
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(rawXmlText, "application/xml");
+      if (doc.querySelector("parsererror")) {
+        statsEl.textContent = "XML 解析失敗：檔案可能不完整或格式有誤。";
+        return;
+      }
+
+      const updateTime = doc.querySelector("updateTime")?.getAttribute("value") || "";
+      const trainNodes = [...doc.querySelectorAll("TrainInfo")];
+
+      const trains = [];
+      const byStationDir = {
+        "0920_1": [], "0920_2": [],
+        "0930_1": [], "0930_2": []
+      };
+
+      let totalScanned = 0;
+      let skippedByFilter = 0;
+
+      for (const node of trainNodes) {
+        totalScanned++;
+        const trainNo = (node.getAttribute("Train") || "").trim();
+        const carClass = (node.getAttribute("CarClass") || "").trim();
+        const line = (node.getAttribute("Line") || "").trim();
+        const dir = Number(node.getAttribute("LineDir") || 0); // 1=順行, 2=逆行
+        const everyday = (node.getAttribute("Everyday") || "N").trim();
+        const note = (node.getAttribute("Note") || "").trim();
+        const overnightStn = (node.getAttribute("OverNightStn") || "").trim();
+
+        const timeNodes = [...node.querySelectorAll("TimeInfo")];
+        const stops = {};
+        let touchesTarget = false;
+
+        for (const t of timeNodes) {
+          const stn = (t.getAttribute("Station") || "").trim();
+          const arr = trimHHMM(t.getAttribute("ARRTime"));
+          const dep = trimHHMM(t.getAttribute("DEPTime"));
+          if (TARGET_STATIONS.has(stn)) touchesTarget = true;
+          if (KEEP_STATIONS.has(stn)) {
+            stops[stn] = { arr, dep };
+          }
+        }
+
+        if (!touchesTarget) { skippedByFilter++; continue; }
+        if (onlyEveryday && everyday !== "Y") { skippedByFilter++; continue; }
+
+        const { typeName, tpassOk } = classifyTrain(trainNo, carClass, note);
+        if (onlyTpass && !tpassOk) { skippedByFilter++; continue; }
+
+        const record = {
+          trainNo,
+          carClass,
+          type: typeName,
+          tpassOk,
+          line,
+          dir, // 1: 順行, 2: 逆行
+          everyday: everyday === "Y",
+          overnightStn,
+          note,
+          stops
+        };
+        trains.push(record);
+
+        for (const stn of ["0920", "0930"]) {
+          if (stops[stn]) {
+            byStationDir[`${stn}_${dir}`].push({
+              trainNo,
+              type: typeName,
+              tpassOk,
+              dir,
+              arr: stops[stn].arr,
+              dep: stops[stn].dep,
+              everyday: everyday === "Y",
+              overnightStn
+            });
+          }
+        }
+      }
+
+      for (const key of Object.keys(byStationDir)) {
+        byStationDir[key].sort((a, b) => (a.dep || a.arr || "").localeCompare(b.dep || b.arr || ""));
+      }
+
+      const payload = {
+        schema: "tra-badu-nuannuan-v1",
+        generatedAt: new Date().toISOString(),
+        sourceUpdateTime: updateTime,
+        filters: { onlyTpass, onlyEveryday },
+        counts: {
+          totalScanned,
+          matched: trains.length,
+          baduEast: byStationDir["0920_1"].length,
+          baduWest: byStationDir["0920_2"].length,
+          nuannuanEast: byStationDir["0930_1"].length,
+          nuannuanWest: byStationDir["0930_2"].length
+        },
+        trains,
+        byStationDir
+      };
+
+      lastJsonText = JSON.stringify(payload, null, 2);
+      document.getElementById("jsonOutput").value = lastJsonText;
+      statsEl.textContent =
+        `來源更新：${updateTime || "未知"}｜掃描 ${totalScanned} 班、保留 ${trains.length} 班（略過 ${skippedByFilter}）｜` +
+        `八堵順 ${byStationDir["0920_1"].length} / 逆 ${byStationDir["0920_2"].length}｜` +
+        `暖暖順 ${byStationDir["0930_1"].length} / 逆 ${byStationDir["0930_2"].length}`;
+    }
+
+    document.getElementById("copyBtn").addEventListener("click", async () => {
+      if (!lastJsonText) return;
+      await navigator.clipboard.writeText(lastJsonText);
+      alert("已複製 JSON");
+    });
+
+    document.getElementById("downloadBtn").addEventListener("click", () => {
+      if (!lastJsonText) return;
+      const blob = new Blob([lastJsonText], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "tra_badu_nuannuan.json";
+      a.click();
+      URL.revokeObjectURL(url);
     });
   </script>
 </body>
