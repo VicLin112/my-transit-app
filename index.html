@@ -1175,6 +1175,90 @@
       } else if (activeTab === "tra") loadTraBoard();
       else loadTaipeiBus();
     });
+        // ---- 一次修好：1. 台鐵防 404 容錯  2. 起迄點連動常用地點  3. 規劃防 429 ----
+
+    // 1. 台鐵防 404：先查當日時刻表，失敗自動退回即時電子看板
+    fetchTraTimetable = async function (stationId) {
+      const today = getTodayDateStr();
+      const paths = [
+        `/v3/Rail/TRA/DailyStationTimetable/Station/${stationId}/${today}?$format=JSON`,
+        `/v3/Rail/TRA/StationLiveBoard/Station/${stationId}?$format=JSON`
+      ];
+      for (const path of paths) {
+        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+        if (res.ok) {
+          const json = await res.json();
+          const root = Array.isArray(json) ? json[0] : (json.StationTimetables?.[0] || json);
+          const list = root?.TimeTables || json.StationLiveBoards || (Array.isArray(json) ? json : []);
+          if (Array.isArray(list) && list.length > 0) return list;
+        }
+      }
+      throw new Error("台鐵 API 暫無回傳資料 (404/空陣列)");
+    };
+
+    // 2. 規劃器防 429：改為每條公車間隔 200ms 依序抓（避免瞬間超過每秒上限）
+    async function loadKlSequentiallyForPlan() {
+      const routes = (window.myKeelungRoutes || []).slice(0, 8);
+      const collected = [];
+      for (const { route, type } of routes) {
+        const path = `/v2/Bus/EstimatedTimeOfArrival/${type}/${encodeURIComponent(route)}?$format=JSON`;
+        try {
+          const r = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+          if (r.ok) {
+            const data = await r.json();
+            (Array.isArray(data) ? data : []).forEach(item => {
+              collected.push({
+                route,
+                stopName: item.StopName?.Zh_tw || "",
+                direction: item.Direction,
+                EstimateTime: item.EstimateTime
+              });
+            });
+          }
+        } catch (e) {}
+        await new Promise(resolve => setTimeout(resolve, 200));
+      }
+      return collected;
+    }
+
+    // 3. 把起點/終點下拉選單連動到下方的「常用地點」清單
+    function syncPlanSelectsFromDom() {
+      const originSel = document.getElementById("planOriginSelect");
+      const destSel = document.getElementById("planDestSelect");
+      const items = document.querySelectorAll("#placesList .place-item");
+      if (!originSel || !destSel || items.length === 0) return;
+
+      const defaults = [
+        { label: "家", station: "十六坑" },
+        { label: "公司", station: "中原站" },
+        { label: "地研", station: "忠孝新生" },
+        { label: "大C", station: "南京復興" },
+        { label: "小C", station: "民權西路" },
+        { label: "年會", station: "南港展覽館" }
+      ];
+
+      items.forEach(item => {
+        const label = item.querySelector(".place-name")?.textContent?.trim();
+        const station = item.querySelector(".place-detail")?.textContent?.trim();
+        if (label && station && !defaults.some(d => d.label === label)) {
+          defaults.push({ label, station });
+        }
+      });
+
+      const prevO = originSel.value;
+      const prevD = destSel.value;
+      originSel.innerHTML = defaults.map(p => `<option value="${p.label}">起點：${p.label}（${p.station}）</option>`).join("");
+      destSel.innerHTML = defaults.map(p => `<option value="${p.label}">終點：${p.label}（${p.station}）</option>`).join("");
+      if (defaults.some(p => p.label === prevO)) originSel.value = prevO;
+      if (defaults.some(p => p.label === prevD)) destSel.value = prevD;
+    }
+
+    const placesBox = document.getElementById("placesList");
+    if (placesBox) {
+      new MutationObserver(syncPlanSelectsFromDom).observe(placesBox, { childList: true });
+      syncPlanSelectsFromDom();
+    }
+
   </script>
 </body>
 </html>
