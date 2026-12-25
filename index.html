@@ -37,7 +37,8 @@
       background: #e2e8f0;
       color: #334155;
       font-weight: 600;
-      padding: 8px 10px;
+      padding: 8px 6px;
+      font-size: 13px;
     }
     button.tab-btn.active {
       background: #2563eb;
@@ -65,7 +66,7 @@
       font-size: 14px;
       background: #fff;
     }
-    #status, #placeStatus { font-size: 13px; color: #059669; margin-top: 8px; }
+    #status, #placeStatus, #klRouteStatus { font-size: 13px; color: #059669; margin-top: 8px; }
     .hidden { display: none; }
     .row { display: flex; gap: 8px; margin-top: 8px; }
     .row input, .row select { margin-top: 0; }
@@ -82,7 +83,7 @@
     .place-name { font-weight: 600; font-size: 14px; }
     .place-detail { font-size: 12px; color: #64748b; margin-top: 2px; }
 
-    /* 即時看板樣式 */
+    /* 即時看板與標籤 */
     .live-header {
       display: flex;
       justify-content: space-between;
@@ -110,12 +111,7 @@
       padding: 2px 7px;
       border-radius: 5px;
     }
-    .dir-tag {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
+    .dir-tag { font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
     .dir-out { background: #dbeafe; color: #1d4ed8; }
     .dir-in  { background: #ffedd5; color: #c2410c; }
     .tpass-tag { background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
@@ -133,6 +129,26 @@
     .eta-soon { background: #dcfce7; color: #15803d; }
     .muted-msg { font-size: 13px; color: #64748b; text-align: center; padding: 14px 0; }
     .err-msg { font-size: 13px; color: #dc2626; padding: 10px; background: #fef2f2; border-radius: 8px; }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #e2e8f0;
+      color: #1e293b;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .chip button {
+      background: none;
+      color: #ef4444;
+      padding: 0 2px;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 50%;
+    }
   </style>
 </head>
 <body>
@@ -141,45 +157,117 @@
   <div class="card">
     <h2>🚆 通勤轉乘助手</h2>
     <div id="loggedOutView">
-      <p>登入 Google 帳號，跨裝置同步你的步行速度、轉乘緩衝與常用地點。</p>
+      <p>登入 Google 帳號，跨裝置同步你的步行速度、轉乘緩衝、常用地點與基隆喜好公車路線。</p>
       <button id="loginBtn">使用 Google 帳號登入</button>
     </div>
-
     <div id="loggedInView" class="hidden">
       <p>歡迎，<strong id="userName"></strong></p>
       <button id="logoutBtn" class="secondary">登出</button>
     </div>
   </div>
 
-  <!-- 2. 即時動態看板（家 ↔ 公司、基隆7線公車、台鐵月票車次、雙北不限） -->
+  <!-- 2. 起迄點轉乘規劃（兩種模式：視窗內出發 / 最終到達時間倒推） -->
+  <div class="card">
+    <h3 style="margin-bottom:8px;">🗺️ 起迄點轉乘規劃</h3>
+    <div class="row">
+      <button class="tab-btn active" data-plan-mode="depart">出發視窗內規劃</button>
+      <button class="tab-btn" data-plan-mode="arrive">最終到達時間倒推</button>
+    </div>
+
+    <div class="row">
+      <select id="planOriginSelect" style="flex:1;">
+        <option value="家">起點：家（十六坑）</option>
+        <option value="公司">起點：公司（中原站）</option>
+        <option value="地研">起點：地研（忠孝新生）</option>
+        <option value="大C">起點：大C（南京復興）</option>
+        <option value="小C">起點：小C（民權西路）</option>
+        <option value="年會">起點：年會（南港展覽館）</option>
+      </select>
+      <select id="planDestSelect" style="flex:1;">
+        <option value="地研">終點：地研（忠孝新生）</option>
+        <option value="公司">終點：公司（中原站）</option>
+        <option value="大C">終點：大C（南京復興）</option>
+        <option value="小C">終點：小C（民權西路）</option>
+        <option value="年會">終點：年會（南港展覽館）</option>
+        <option value="家">終點：家（十六坑）</option>
+      </select>
+    </div>
+
+    <div class="row" id="planArriveRow" style="display:none;">
+      <input type="time" id="planArriveTime" value="14:00" style="flex:1;" />
+      <span style="align-self:center; font-size:13px; color:#64748b;">前準時抵達</span>
+    </div>
+
+    <button id="calcPlanBtn" style="margin-top:10px; width:100%;">計算規劃建議</button>
+    <div class="live-meta">
+      自動套用你的個人參數（步行倍率、站內緩衝、站外緩衝、出發視窗），外加 5 分鐘穩當安全餘裕。
+    </div>
+    <div id="planResult" class="transit-list">
+      <div class="muted-msg">選擇模式與起迄點後，按下「計算規劃建議」</div>
+    </div>
+  </div>
+
+  <!-- 3. 即時動態查詢（全部改為按了才顯示，不自動背景更新） -->
   <div class="card">
     <div class="live-header">
-      <h3 style="margin:0;">🚌 即時動態看板</h3>
-      <button id="refreshLiveBtn" style="padding:6px 10px; font-size:13px;">立即更新</button>
+      <h3 style="margin:0;">🚌 即時動態查詢（按了才更新）</h3>
+      <button id="refreshLiveBtn" style="padding:6px 10px; font-size:13px;">查詢當前分頁</button>
     </div>
 
-    <!-- 模式切換頁籤 -->
+    <!-- 分頁切換 -->
     <div class="row" style="margin-bottom:10px;">
-      <button class="tab-btn active" data-tab="keelung">基隆 7 線公車</button>
-      <button class="tab-btn" data-tab="tra">台鐵 (月票)</button>
-      <button class="tab-btn" data-tab="taipei">雙北捷運/公車</button>
+      <button class="tab-btn active" data-tab="keelung">基隆公車</button>
+      <button class="tab-btn" data-tab="mrt">大台北捷運</button>
+      <button class="tab-btn" data-tab="tra">台鐵(月票)</button>
+      <button class="tab-btn" data-tab="taipei">雙北公車</button>
     </div>
 
-    <!-- 基隆 7 線公車區塊 -->
+    <!-- 分頁 1：基隆公車（可隨時增刪路線 + 去返程分開） -->
     <div id="panel-keelung">
       <div class="row">
+        <input type="text" id="newKlRouteInput" placeholder="新增路線（如 602、1062）" style="flex:1.2;" />
+        <select id="newKlRouteType" style="flex:1;">
+          <option value="City/Keelung">基隆市區</option>
+          <option value="InterCity">公路客運</option>
+        </select>
+        <button id="addKlRouteBtn" class="secondary" style="white-space:nowrap;">新增</button>
+      </div>
+      <div id="klRoutesChips" class="chip-list"></div>
+      <div id="klRouteStatus"></div>
+
+      <div class="row" style="margin-top:10px;">
         <input type="text" id="klStopFilter" value="十六坑" placeholder="篩選站名（留空顯示全部）" style="flex:1.5;" />
-        <button id="applyKlFilterBtn" class="secondary" style="padding:6px 12px;">篩選</button>
+        <button id="loadKlBtn" style="white-space:nowrap;">查詢基隆公車</button>
       </div>
       <div class="row" style="margin-top:8px;">
         <button class="dir-btn active out" data-dir="0">去程 (0)</button>
         <button class="dir-btn in" data-dir="1">返程 (1)</button>
       </div>
-      <div class="live-meta">固定路線：601 / 606 / R86 / R86A / 1061 / 1062 / 1088</div>
-      <div id="klList" class="transit-list"><div class="muted-msg">載入基隆公車即時資料中...</div></div>
+      <div id="klList" class="transit-list">
+        <div class="muted-msg">尚未查詢，請點擊「查詢基隆公車」</div>
+      </div>
     </div>
 
-    <!-- 台鐵 TPASS 月票車次區塊 -->
+    <!-- 分頁 2：大台北捷運各線即時（點選路線才抓取） -->
+    <div id="panel-mrt" class="hidden">
+      <div class="live-meta" style="margin:0 0 6px;">點選任一路線才抓取即時列車：</div>
+      <div class="row" style="flex-wrap:wrap; gap:6px; margin-top:0;">
+        <button class="dir-btn mrt-btn" data-system="TRTC" data-line="BL" style="flex:none; padding:6px 10px;">板南 BL</button>
+        <button class="dir-btn mrt-btn" data-system="TRTC" data-line="R"  style="flex:none; padding:6px 10px;">淡水信義 R</button>
+        <button class="dir-btn mrt-btn" data-system="TRTC" data-line="G"  style="flex:none; padding:6px 10px;">松山新店 G</button>
+        <button class="dir-btn mrt-btn" data-system="TRTC" data-line="O"  style="flex:none; padding:6px 10px;">中和新蘆 O</button>
+        <button class="dir-btn mrt-btn" data-system="TRTC" data-line="BR" style="flex:none; padding:6px 10px;">文湖 BR</button>
+        <button class="dir-btn mrt-btn" data-system="TRTC" data-line="Y"  style="flex:none; padding:6px 10px;">環狀 Y</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <input type="text" id="mrtStationFilter" placeholder="輸入站名篩選本地資料（如：中原、南京復興）" style="flex:1;" />
+      </div>
+      <div id="mrtList" class="transit-list">
+        <div class="muted-msg">臨時短程參考用，點上方任一路線即可查詢</div>
+      </div>
+    </div>
+
+    <!-- 分頁 3：台鐵 TPASS 月票車次 -->
     <div id="panel-tra" class="hidden">
       <div class="row">
         <select id="traStationSelect">
@@ -189,17 +277,19 @@
           <option value="1000">臺北站 (1000)</option>
           <option value="0900">基隆站 (0900)</option>
         </select>
-        <button id="loadTraBtn" style="white-space:nowrap;">查詢</button>
+        <button id="loadTraBtn" style="white-space:nowrap;">查詢台鐵</button>
       </div>
       <div class="row" style="margin-top:8px;">
         <button class="dir-btn active out" data-tra-dir="1">北上 / 逆行 (1)</button>
         <button class="dir-btn in" data-tra-dir="0">南下 / 順行 (0)</button>
       </div>
       <div class="live-meta">已自動排除普悠瑪、太魯閣、EMU3000 新自強等非月票車種。</div>
-      <div id="traList" class="transit-list"><div class="muted-msg">請點選「查詢」讀取台鐵即時看板</div></div>
+      <div id="traList" class="transit-list">
+        <div class="muted-msg">尚未查詢，請點擊「查詢台鐵」</div>
+      </div>
     </div>
 
-    <!-- 雙北捷運 / 公車（不限路線）區塊 -->
+    <!-- 分頁 4：雙北公車（不限路線） -->
     <div id="panel-taipei" class="hidden">
       <div class="row">
         <select id="tpCitySelect" style="flex:1;">
@@ -213,14 +303,16 @@
         <button class="dir-btn active out" data-tp-dir="0">去程 (0)</button>
         <button class="dir-btn in" data-tp-dir="1">返程 (1)</button>
       </div>
-      <div class="live-meta">大台北公車與捷運不限路線，可自由輸入查詢。</div>
-      <div id="tpList" class="transit-list"><div class="muted-msg">輸入路線編號後點選「查詢」</div></div>
+      <div class="live-meta">大台北公車不限路線，可自由輸入查詢。</div>
+      <div id="tpList" class="transit-list">
+        <div class="muted-msg">輸入路線編號後點擊「查詢」</div>
+      </div>
     </div>
 
-    <div id="liveUpdatedAt" class="live-meta" style="text-align:right; margin-top:10px;">尚未更新</div>
+    <div id="liveUpdatedAt" class="live-meta" style="text-align:right; margin-top:10px;">尚未查詢</div>
   </div>
 
-  <!-- 3. 常用地點管理（完整保留原本功能） -->
+  <!-- 4. 常用地點管理（保留原本雲端同步） -->
   <div id="placesCard" class="card hidden">
     <h3>📍 常用地點</h3>
     <div class="row">
@@ -232,7 +324,7 @@
     <div id="placeStatus"></div>
   </div>
 
-  <!-- 4. 個人轉乘參數（完整保留原本功能） -->
+  <!-- 5. 個人轉乘參數（保留原本雲端同步） -->
   <div id="settingsCard" class="card hidden">
     <h3>⚙️ 個人轉乘參數</h3>
     <label>步行倍率 (1.0 = 正常，1.2 = 輕鬆走)</label>
@@ -252,7 +344,7 @@
     <div id="status"></div>
   </div>
 
-  <!-- Firebase 模組（完整保留你原本的登入與雲端設定邏輯） -->
+  <!-- Firebase 模組（保留登入、常用地點、參數與基隆公車清單同步） -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -272,15 +364,27 @@
     const db = getFirestore(app);
     const provider = new GoogleAuthProvider();
 
+    const DEFAULT_KL_ROUTES = [
+      { route: "601",  type: "City/Keelung" },
+      { route: "606",  type: "City/Keelung" },
+      { route: "R86",  type: "City/Keelung" },
+      { route: "R86A", type: "City/Keelung" },
+      { route: "1061", type: "InterCity" },
+      { route: "1062", type: "InterCity" },
+      { route: "1088", type: "InterCity" }
+    ];
+
     const defaultSettings = {
       walkRatio: 1.1,
       railBufferMin: 3,
       busBufferMin: 5,
       timeWindowMin: 30,
-      savedPlaces: []
+      savedPlaces: [],
+      keelungRoutes: DEFAULT_KL_ROUTES
     };
 
     let savedPlaces = [];
+    window.myKeelungRoutes = [...DEFAULT_KL_ROUTES];
 
     const loggedOutView = document.getElementById("loggedOutView");
     const loggedInView = document.getElementById("loggedInView");
@@ -290,13 +394,11 @@
     const status = document.getElementById("status");
     const placeStatus = document.getElementById("placeStatus");
     const placesList = document.getElementById("placesList");
+    const klRouteStatus = document.getElementById("klRouteStatus");
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
-      try {
-        await signInWithPopup(auth, provider);
-      } catch (err) {
-        alert("登入失敗：" + err.message);
-      }
+      try { await signInWithPopup(auth, provider); }
+      catch (err) { alert("登入失敗：" + err.message); }
     });
 
     document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
@@ -314,21 +416,27 @@
         loggedInView.classList.add("hidden");
         placesCard.classList.add("hidden");
         settingsCard.classList.add("hidden");
+        renderKlRouteChips();
       }
     });
 
     async function loadSettings(uid) {
       status.textContent = "讀取中...";
-      const docRef = doc(db, "users", uid);
-      const snap = await getDoc(docRef);
+      const snap = await getDoc(doc(db, "users", uid));
       const data = snap.exists() ? snap.data() : defaultSettings;
 
       document.getElementById("walkRatio").value = data.walkRatio ?? defaultSettings.walkRatio;
       document.getElementById("railBufferMin").value = data.railBufferMin ?? defaultSettings.railBufferMin;
       document.getElementById("busBufferMin").value = data.busBufferMin ?? defaultSettings.busBufferMin;
       document.getElementById("timeWindowMin").value = data.timeWindowMin ?? defaultSettings.timeWindowMin;
+
       savedPlaces = Array.isArray(data.savedPlaces) ? data.savedPlaces : [];
+      if (Array.isArray(data.keelungRoutes) && data.keelungRoutes.length > 0) {
+        window.myKeelungRoutes = data.keelungRoutes;
+      }
+
       renderPlaces();
+      renderKlRouteChips();
       status.textContent = snap.exists() ? "已載入雲端設定" : "尚未儲存過，顯示預設值";
     }
 
@@ -351,27 +459,60 @@
         item.querySelector("button").addEventListener("click", async () => {
           savedPlaces.splice(index, 1);
           renderPlaces();
-          await syncPlaces();
+          await syncField({ savedPlaces }, placeStatus, "✅ 常用地點已同步");
         });
         placesList.appendChild(item);
       });
     }
 
-    async function syncPlaces() {
+    function renderKlRouteChips() {
+      const container = document.getElementById("klRoutesChips");
+      if (!container) return;
+      container.innerHTML = "";
+      window.myKeelungRoutes.forEach((r, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        const typeLabel = r.type === "InterCity" ? "客運" : "市區";
+        chip.innerHTML = `${r.route} (${typeLabel}) <button title="刪除">×</button>`;
+        chip.querySelector("button").addEventListener("click", async () => {
+          window.myKeelungRoutes.splice(idx, 1);
+          renderKlRouteChips();
+          await syncField({ keelungRoutes: window.myKeelungRoutes }, klRouteStatus, "✅ 公車路線清單已同步");
+        });
+        container.appendChild(chip);
+      });
+    }
+
+    async function syncField(obj, statusEl, okMsg) {
       const user = auth.currentUser;
       if (!user) return;
-      placeStatus.textContent = "同步中...";
+      statusEl.textContent = "同步中...";
       try {
         await setDoc(doc(db, "users", user.uid), {
-          savedPlaces,
+          ...obj,
           updatedAt: new Date().toISOString()
         }, { merge: true });
-        placeStatus.textContent = "✅ 常用地點已同步";
-        setTimeout(() => { placeStatus.textContent = ""; }, 2000);
+        statusEl.textContent = okMsg;
+        setTimeout(() => { statusEl.textContent = ""; }, 2000);
       } catch (err) {
-        placeStatus.textContent = "同步失敗：" + err.message;
+        statusEl.textContent = "同步失敗：" + err.message;
       }
     }
+
+    document.getElementById("addKlRouteBtn").addEventListener("click", async () => {
+      const routeEl = document.getElementById("newKlRouteInput");
+      const typeEl = document.getElementById("newKlRouteType");
+      const route = routeEl.value.trim().toUpperCase();
+      if (!route) return;
+      if (window.myKeelungRoutes.some(r => r.route === route)) {
+        alert("這條路線已經在清單中了");
+        return;
+      }
+      window.myKeelungRoutes.push({ route, type: typeEl.value });
+      routeEl.value = "";
+      renderKlRouteChips();
+      await syncField({ keelungRoutes: window.myKeelungRoutes }, klRouteStatus, "✅ 已新增並同步路線");
+    });
 
     document.getElementById("addPlaceBtn").addEventListener("click", async () => {
       const labelEl = document.getElementById("placeLabel");
@@ -386,57 +527,138 @@
       labelEl.value = "";
       stationEl.value = "";
       renderPlaces();
-      await syncPlaces();
+      await syncField({ savedPlaces }, placeStatus, "✅ 常用地點已同步");
     });
 
     document.getElementById("saveBtn").addEventListener("click", async () => {
-      const user = auth.currentUser;
-      if (!user) return;
-      status.textContent = "儲存中...";
       const payload = {
         walkRatio: parseFloat(document.getElementById("walkRatio").value),
         railBufferMin: parseInt(document.getElementById("railBufferMin").value, 10),
         busBufferMin: parseInt(document.getElementById("busBufferMin").value, 10),
         timeWindowMin: parseInt(document.getElementById("timeWindowMin").value, 10),
         savedPlaces,
-        updatedAt: new Date().toISOString()
+        keelungRoutes: window.myKeelungRoutes
       };
-      try {
-        await setDoc(doc(db, "users", user.uid), payload, { merge: true });
-        status.textContent = "✅ 已同步儲存至你的 Google 帳號！";
-      } catch (err) {
-        status.textContent = "儲存失敗：" + err.message;
-      }
+      await syncField(payload, status, "✅ 已同步儲存至你的 Google 帳號！");
     });
+
+    renderKlRouteChips();
   </script>
 
-  <!-- TDX 即時動態模組 -->
+  <!-- 轉乘規劃與 TDX 即時動態模組（全部按了才查詢） -->
   <script>
     const PROXY_URL = "https://tdx-proxy.viclin112.workers.dev";
-    const MY_KEELUNG_ROUTES = [
-      { route: "601",  type: "City/Keelung" },
-      { route: "606",  type: "City/Keelung" },
-      { route: "R86",  type: "City/Keelung" },
-      { route: "R86A", type: "City/Keelung" },
-      { route: "1061", type: "InterCity" },
-      { route: "1062", type: "InterCity" },
-      { route: "1088", type: "InterCity" },
-    ];
 
+    let planMode = "depart"; // depart | arrive
     let activeTab = "keelung";
     let klDir = 0;
     let traDir = 1;
     let tpDir = 0;
+    let activeMrtLine = null;
 
     let cachedKlData = [];
+    let cachedMrtData = [];
     let cachedTraData = [];
     let cachedTpData = [];
 
     function updateTimestamp() {
       const now = new Date().toLocaleTimeString("zh-TW", { hour12: false });
-      document.getElementById("liveUpdatedAt").textContent = `最後更新：${now}`;
+      document.getElementById("liveUpdatedAt").textContent = `最後查詢：${now}`;
     }
 
+    // ---- 1. 起迄點轉乘規劃（兩種模式） ----
+    const ROUTE_TIME_MAP = {
+      "家->地研": { rideMin: 48, baseWalk: 8,  railT: 1, busT: 1, desc: "十六坑公車 → 八堵/暖暖台鐵(TPASS) → 南港/臺北轉板南線" },
+      "家->公司": { rideMin: 68, baseWalk: 10, railT: 2, busT: 1, desc: "十六坑公車 → 台鐵(TPASS) → 捷運板南/環狀線" },
+      "家->大C":  { rideMin: 50, baseWalk: 8,  railT: 1, busT: 1, desc: "十六坑公車 → 台鐵(TPASS) → 松山/南港轉捷運" },
+      "家->小C":  { rideMin: 52, baseWalk: 8,  railT: 1, busT: 1, desc: "十六坑公車 → 台鐵(TPASS) → 臺北轉淡水信義線" },
+      "家->年會": { rideMin: 35, baseWalk: 7,  railT: 1, busT: 1, desc: "十六坑公車 → 八堵台鐵(TPASS) → 南港轉板南線" }
+    };
+
+    function addMinutesToHHMM(baseMinutes, delta) {
+      const norm = ((Math.round(baseMinutes + delta) % 1440) + 1440) % 1440;
+      return `${String(Math.floor(norm / 60)).padStart(2, "0")}:${String(norm % 60).padStart(2, "0")}`;
+    }
+
+    document.querySelectorAll("[data-plan-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        planMode = btn.dataset.planMode;
+        document.querySelectorAll("[data-plan-mode]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("planArriveRow").style.display = planMode === "arrive" ? "flex" : "none";
+      });
+    });
+
+    document.getElementById("calcPlanBtn").addEventListener("click", () => {
+      const origin = document.getElementById("planOriginSelect").value;
+      const dest = document.getElementById("planDestSelect").value;
+      const resEl = document.getElementById("planResult");
+
+      if (origin === dest) {
+        resEl.innerHTML = `<div class="muted-msg">起點與終點相同，請重新選擇</div>`;
+        return;
+      }
+
+      const key = `${origin}->${dest}`;
+      const revKey = `${dest}->${origin}`;
+      const preset = ROUTE_TIME_MAP[key] || ROUTE_TIME_MAP[revKey] || {
+        rideMin: 45, baseWalk: 8, railT: 1, busT: 1, desc: `${origin} → 台鐵/捷運(TPASS) → ${dest}`
+      };
+
+      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
+      const railBuffer = parseInt(document.getElementById("railBufferMin")?.value, 10) || 3;
+      const busBuffer = parseInt(document.getElementById("busBufferMin")?.value, 10) || 5;
+      const timeWindow = parseInt(document.getElementById("timeWindowMin")?.value, 10) || 30;
+      const safetyMargin = 5;
+
+      const walkMin = Math.ceil(preset.baseWalk * walkRatio);
+      const bufferMin = preset.railT * railBuffer + preset.busT * busBuffer;
+      const totalMin = preset.rideMin + walkMin + bufferMin + safetyMargin;
+
+      if (planMode === "arrive") {
+        const arriveStr = document.getElementById("planArriveTime").value || "14:00";
+        const [ah, am] = arriveStr.split(":").map(Number);
+        const arriveMins = ah * 60 + am;
+        const latestLeave = addMinutesToHHMM(arriveMins, -totalMin);
+        const stationBy = addMinutesToHHMM(arriveMins, -(totalMin - walkMin - busBuffer));
+        resEl.innerHTML = `
+          <div class="transit-item" style="flex-direction:column; align-items:flex-start; gap:6px; background:#eff6ff; border-color:#bfdbfe;">
+            <div style="font-size:15px; font-weight:700; color:#1e40af;">
+              最晚 <span style="font-size:19px;">${latestLeave}</span> 必須從「${origin}」出門
+            </div>
+            <div style="font-size:13px; color:#334155;">
+              目標：<strong>${arriveStr}</strong> 前抵達「${dest}」｜建議 <strong>${stationBy}</strong> 前抵達轉乘站
+            </div>
+            <div style="font-size:12px; color:#475569; line-height:1.5;">
+              路線：${preset.desc}<br/>
+              總預估：<strong>${totalMin} 分鐘</strong>（乘車 ${preset.rideMin} ＋ 步行 ${walkMin} ＋ 轉乘緩衝 ${bufferMin} ＋ 穩當餘裕 ${safetyMargin}）
+            </div>
+          </div>
+        `;
+      } else {
+        const now = new Date();
+        const nowMins = now.getHours() * 60 + now.getMinutes();
+        const earliestArr = addMinutesToHHMM(nowMins, totalMin);
+        const latestStart = addMinutesToHHMM(nowMins, timeWindow);
+        const latestArr = addMinutesToHHMM(nowMins, timeWindow + totalMin);
+        resEl.innerHTML = `
+          <div class="transit-item" style="flex-direction:column; align-items:flex-start; gap:6px; background:#f0fdf4; border-color:#bbf7d0;">
+            <div style="font-size:15px; font-weight:700; color:#166534;">
+              ${timeWindow} 分鐘內出發（現在 ～ ${latestStart}）
+            </div>
+            <div style="font-size:13px; color:#334155;">
+              預估抵達「${dest}」：<strong>${earliestArr} ～ ${latestArr}</strong>
+            </div>
+            <div style="font-size:12px; color:#475569; line-height:1.5;">
+              路線：${preset.desc}<br/>
+              總預估：<strong>${totalMin} 分鐘</strong>（乘車 ${preset.rideMin} ＋ 步行 ${walkMin} ＋ 轉乘緩衝 ${bufferMin} ＋ 穩當餘裕 ${safetyMargin}）
+            </div>
+          </div>
+        `;
+      }
+    });
+
+    // ---- 2. 即時動態公用工具 ----
     function formatBusEta(item) {
       if (item.EstimateTime !== undefined) {
         const mins = Math.floor(item.EstimateTime / 60);
@@ -448,18 +670,17 @@
       return { text: map[item.StopStatus] || "暫無動態", cls: "" };
     }
 
+    // 基隆公車
     function renderKlList() {
       const container = document.getElementById("klList");
       const keyword = document.getElementById("klStopFilter").value.trim();
       const filtered = cachedKlData.filter(item =>
         item.direction === klDir && (!keyword || item.stopName.includes(keyword))
       );
-
       if (filtered.length === 0) {
         container.innerHTML = `<div class="muted-msg">目前「${klDir === 0 ? "去程" : "返程"}」查無符合「${keyword || "全部"}」的班次</div>`;
         return;
       }
-
       container.innerHTML = filtered.slice(0, 30).map(item => {
         const eta = formatBusEta(item);
         const dirLabel = item.direction === 0 ? "去程" : "返程";
@@ -480,12 +701,17 @@
     }
 
     async function loadKeelungBuses() {
+      const routes = window.myKeelungRoutes || [];
       const container = document.getElementById("klList");
-      container.innerHTML = `<div class="muted-msg">讀取基隆 7 線公車即時資料中...</div>`;
+      if (routes.length === 0) {
+        container.innerHTML = `<div class="muted-msg">請先在上方新增至少一條基隆公車路線</div>`;
+        return;
+      }
+      container.innerHTML = `<div class="muted-msg">讀取 ${routes.length} 條基隆公車即時資料中...</div>`;
       try {
         const results = await Promise.all(
-          MY_KEELUNG_ROUTES.map(async ({ route, type }) => {
-            const path = `/v2/Bus/EstimatedTimeOfArrival/${type}/${route}?$format=JSON`;
+          routes.map(async ({ route, type }) => {
+            const path = `/v2/Bus/EstimatedTimeOfArrival/${type}/${encodeURIComponent(route)}?$format=JSON`;
             const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
             if (!res.ok) return [];
             const data = await res.json();
@@ -507,6 +733,57 @@
       }
     }
 
+    // 大台北捷運各線即時（按需查詢）
+    function renderMrtList() {
+      const container = document.getElementById("mrtList");
+      const keyword = document.getElementById("mrtStationFilter").value.trim();
+      const filtered = cachedMrtData.filter(item =>
+        !keyword || (item.StationName?.Zh_tw || "").includes(keyword)
+      );
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="muted-msg">目前查無符合「${keyword || "全部"}」的即時列車資料</div>`;
+        return;
+      }
+      container.innerHTML = filtered.slice(0, 20).map(item => {
+        const stationName = item.StationName?.Zh_tw || "未知車站";
+        const dest = item.DestinationStationName?.Zh_tw || "";
+        const mins = item.EstimateTime !== undefined ? item.EstimateTime : null;
+        const etaText = mins === null ? "暫無資訊" : (mins <= 1 ? "即將進站" : `約 ${mins} 分`);
+        const etaCls = mins !== null && mins <= 1 ? "eta-arriving" : (mins !== null && mins <= 5 ? "eta-soon" : "");
+        return `
+          <div class="transit-item">
+            <div class="transit-left">
+              <div class="route-row">
+                <span class="route-badge">${item.LineID || "MRT"}</span>
+                <span class="stop-title">${stationName}</span>
+              </div>
+              <div class="live-meta" style="margin-top:2px;">${dest ? `往 ${dest}` : ""}</div>
+            </div>
+            <div class="eta-badge ${etaCls}">${etaText}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadMrtLine(system, lineId) {
+      activeMrtLine = { system, lineId };
+      const container = document.getElementById("mrtList");
+      container.innerHTML = `<div class="muted-msg">讀取 ${lineId} 線即時動態中...</div>`;
+      try {
+        const filter = encodeURIComponent(`LineID eq '${lineId}'`);
+        const path = `/v2/Rail/Metro/LiveBoard/${system}?$filter=${filter}&$top=40&$format=JSON`;
+        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        cachedMrtData = Array.isArray(data) ? data : [];
+        renderMrtList();
+        updateTimestamp();
+      } catch (err) {
+        container.innerHTML = `<div class="err-msg">捷運資料讀取失敗：${err.message}</div>`;
+      }
+    }
+
+    // 台鐵 TPASS 月票
     function isTpassAllowed(train) {
       const typeName = train.TrainTypeName?.Zh_tw || "";
       const excluded = ["普悠瑪", "太魯閣", "新自強", "3000", "觀光", "團體", "專列"];
@@ -516,12 +793,10 @@
     function renderTraList() {
       const container = document.getElementById("traList");
       const filtered = cachedTraData.filter(t => t.Direction === traDir && isTpassAllowed(t));
-
       if (filtered.length === 0) {
         container.innerHTML = `<div class="muted-msg">目前此方向無可搭乘的 TPASS 月票車次</div>`;
         return;
       }
-
       container.innerHTML = filtered.slice(0, 15).map(t => {
         const typeName = t.TrainTypeName?.Zh_tw || "列車";
         const dest = t.EndingStationName?.Zh_tw || "";
@@ -563,15 +838,14 @@
       }
     }
 
+    // 雙北公車
     function renderTpList() {
       const container = document.getElementById("tpList");
       const filtered = cachedTpData.filter(item => item.Direction === tpDir);
-
       if (filtered.length === 0) {
         container.innerHTML = `<div class="muted-msg">目前「${tpDir === 0 ? "去程" : "返程"}」無即時資料</div>`;
         return;
       }
-
       container.innerHTML = filtered.slice(0, 25).map(item => {
         const eta = formatBusEta(item);
         const dirLabel = item.Direction === 0 ? "去程" : "返程";
@@ -610,59 +884,70 @@
       }
     }
 
-    // 頁籤切換
-    document.querySelectorAll(".tab-btn").forEach(btn => {
+    // ---- 3. 事件綁定（全部都是點擊才觸發） ----
+    document.querySelectorAll("[data-tab]").forEach(btn => {
       btn.addEventListener("click", () => {
         activeTab = btn.dataset.tab;
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll("[data-tab]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         document.getElementById("panel-keelung").classList.toggle("hidden", activeTab !== "keelung");
+        document.getElementById("panel-mrt").classList.toggle("hidden", activeTab !== "mrt");
         document.getElementById("panel-tra").classList.toggle("hidden", activeTab !== "tra");
         document.getElementById("panel-taipei").classList.toggle("hidden", activeTab !== "taipei");
       });
     });
 
-    // 基隆去返程切換
     document.querySelectorAll("[data-dir]").forEach(btn => {
       btn.addEventListener("click", () => {
         klDir = Number(btn.dataset.dir);
         document.querySelectorAll("[data-dir]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        renderKlList();
+        if (cachedKlData.length > 0) renderKlList();
       });
     });
 
-    // 台鐵方向切換
     document.querySelectorAll("[data-tra-dir]").forEach(btn => {
       btn.addEventListener("click", () => {
         traDir = Number(btn.dataset.traDir);
         document.querySelectorAll("[data-tra-dir]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        renderTraList();
+        if (cachedTraData.length > 0) renderTraList();
       });
     });
 
-    // 雙北去返程切換
     document.querySelectorAll("[data-tp-dir]").forEach(btn => {
       btn.addEventListener("click", () => {
         tpDir = Number(btn.dataset.tpDir);
         document.querySelectorAll("[data-tp-dir]").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
-        renderTpList();
+        if (cachedTpData.length > 0) renderTpList();
       });
     });
 
-    document.getElementById("applyKlFilterBtn").addEventListener("click", renderKlList);
+    document.querySelectorAll(".mrt-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".mrt-btn").forEach(b => b.classList.remove("active", "out"));
+        btn.classList.add("active", "out");
+        loadMrtLine(btn.dataset.system, btn.dataset.line);
+      });
+    });
+
+    document.getElementById("mrtStationFilter").addEventListener("input", () => {
+      if (cachedMrtData.length > 0) renderMrtList();
+    });
+
+    document.getElementById("loadKlBtn").addEventListener("click", loadKeelungBuses);
     document.getElementById("loadTraBtn").addEventListener("click", loadTraBoard);
     document.getElementById("loadTpBtn").addEventListener("click", loadTaipeiBus);
     document.getElementById("refreshLiveBtn").addEventListener("click", () => {
       if (activeTab === "keelung") loadKeelungBuses();
+      else if (activeTab === "mrt") {
+        if (activeMrtLine) loadMrtLine(activeMrtLine.system, activeMrtLine.lineId);
+        else alert("請先點選一條捷運路線");
+      }
       else if (activeTab === "tra") loadTraBoard();
       else loadTaipeiBus();
     });
-
-    // 初次載入基隆 7 線公車
-    loadKeelungBuses();
   </script>
 </body>
 </html>
