@@ -1,47 +1,437 @@
-<!-- 1. 在你要顯示即時動態的地方，放一個空白區塊 -->
-<div id="bus-status">讀取即時公車資料中...</div>
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我的即時通勤看板</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1a73e8;
+      --primary-dark: #1557b0;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --danger: #d93025;
+      --danger-bg: #fce8e6;
+      --ok: #188038;
+      --ok-bg: #e6f4ea;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+    .refresh-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .fav-section {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .fav-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .fav-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .fav-btn {
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .fav-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .add-toggle {
+      background: none;
+      border: none;
+      color: var(--primary);
+      font-size: 13px;
+      cursor: pointer;
+      padding: 0;
+    }
+    .add-form {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      gap: 8px;
+      flex-direction: column;
+    }
+    .add-form.open { display: flex; }
+    .add-form input, .add-form select {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .add-form-actions {
+      display: flex;
+      gap: 8px;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .btn-danger-outline {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid var(--danger);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      margin-left: 8px;
+    }
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+    .board {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .stop-card {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .stop-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .stop-name {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    .stop-dir {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .badge {
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      background: #f3f4f6;
+      color: var(--muted);
+    }
+    .badge.arriving {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+    .badge.soon {
+      background: var(--ok-bg);
+      color: var(--ok);
+    }
+    .empty, .error {
+      background: var(--card);
+      border-radius: 10px;
+      padding: 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .error { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>我的即時通勤看板</h1>
+      <button class="refresh-btn" id="refreshBtn">重新整理</button>
+    </header>
 
-<!-- 2. 在 </body> 前面加入這段 JavaScript -->
-<script>
-  const PROXY_URL = "https://tdx-proxy.viclin112.workers.dev";
+    <section class="fav-section">
+      <div class="fav-header">
+        <span>我的喜好點</span>
+        <button class="add-toggle" id="toggleAddBtn">＋ 新增喜好點</button>
+      </div>
+      <div class="fav-list" id="favList"></div>
 
-  async function loadBus101() {
-    const path = "/v2/Bus/EstimatedTimeOfArrival/City/Keelung/101?$top=5&$format=JSON";
-    const container = document.getElementById("bus-status");
+      <form class="add-form" id="addForm">
+        <input type="text" id="favName" placeholder="名稱（例：基隆 101 公車）" required />
+        <select id="favType">
+          <option value="bus">市區公車</option>
+          <option value="custom">自訂 TDX API 路徑</option>
+        </select>
+        <select id="busCity">
+          <option value="Keelung">基隆市</option>
+          <option value="Taipei">台北市</option>
+          <option value="NewTaipei">新北市</option>
+        </select>
+        <input type="text" id="busRoute" placeholder="公車路線編號（例：101、601、307）" />
+        <input type="text" id="customPath" placeholder="例：/v2/Bus/EstimatedTimeOfArrival/City/Keelung/101?$top=10&$format=JSON" style="display:none;" />
+        <div class="add-form-actions">
+          <button type="submit" class="btn-primary">儲存並加入</button>
+          <button type="button" class="refresh-btn" id="cancelAddBtn">取消</button>
+        </div>
+      </form>
+    </section>
 
-    try {
-      const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+    <div class="status-bar">
+      <span id="currentTitle">尚未選擇</span>
+      <div>
+        <span id="updateTime">更新中...</span>
+        <button class="btn-danger-outline" id="deleteFavBtn" style="display:none;">刪除此喜好點</button>
+      </div>
+    </div>
 
-      // 把站名與狀態整理成清單
-      const html = data.map(item => {
-        const stopName = item.StopName?.Zh_tw || "未知站牌";
-        let status = "尚未發車";
+    <div id="board" class="board">
+      <div class="empty">讀取即時資料中...</div>
+    </div>
+  </div>
 
-        if (item.EstimateTime !== undefined) {
-          const mins = Math.floor(item.EstimateTime / 60);
-          status = mins <= 1 ? "即將進站" : `約 ${mins} 分鐘`;
-        } else if (item.StopStatus === 1) {
-          status = "尚未發車";
-        } else if (item.StopStatus === 2) {
-          status = "交管不停靠";
-        } else if (item.StopStatus === 3) {
-          status = "末班車已過";
-        } else if (item.StopStatus === 4) {
-          status = "今日未營運";
+  <script>
+    const PROXY_URL = "https://tdx-proxy.viclin112.workers.dev";
+    const STORAGE_KEY = "yojun_transit_favorites_v1";
+
+    // 預設喜好點（之後可在畫面上自由新增或刪除，會保存在瀏覽器裡）
+    const DEFAULT_FAVORITES = [
+      {
+        id: "kl-101",
+        name: "基隆 101 公車",
+        type: "bus",
+        path: "/v2/Bus/EstimatedTimeOfArrival/City/Keelung/101?$top=15&$format=JSON"
+      },
+      {
+        id: "kl-601",
+        name: "基隆 601 公車",
+        type: "bus",
+        path: "/v2/Bus/EstimatedTimeOfArrival/City/Keelung/601?$top=15&$format=JSON"
+      },
+      {
+        id: "ntpc-307",
+        name: "雙北 307 公車",
+        type: "bus",
+        path: "/v2/Bus/EstimatedTimeOfArrival/City/NewTaipei/307?$top=15&$format=JSON"
+      }
+    ];
+
+    function loadFavorites() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return [...DEFAULT_FAVORITES];
+    }
+
+    function saveFavorites(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    let favorites = loadFavorites();
+    let activeId = favorites[0]?.id || null;
+
+    const favListEl = document.getElementById("favList");
+    const boardEl = document.getElementById("board");
+    const currentTitleEl = document.getElementById("currentTitle");
+    const updateTimeEl = document.getElementById("updateTime");
+    const deleteFavBtn = document.getElementById("deleteFavBtn");
+
+    function renderFavorites() {
+      favListEl.innerHTML = "";
+      favorites.forEach(fav => {
+        const btn = document.createElement("button");
+        btn.className = "fav-btn" + (fav.id === activeId ? " active" : "");
+        btn.textContent = fav.name;
+        btn.onclick = () => {
+          activeId = fav.id;
+          renderFavorites();
+          fetchCurrent();
+        };
+        favListEl.appendChild(btn);
+      });
+      deleteFavBtn.style.display = favorites.length > 1 && activeId ? "inline-block" : "none";
+    }
+
+    function formatBusStatus(item) {
+      if (item.EstimateTime !== undefined) {
+        const mins = Math.floor(item.EstimateTime / 60);
+        if (mins <= 1) return { text: "即將進站", cls: "arriving" };
+        if (mins <= 5) return { text: `約 ${mins} 分鐘`, cls: "soon" };
+        return { text: `約 ${mins} 分鐘`, cls: "" };
+      }
+      const statusMap = {
+        1: "尚未發車",
+        2: "交管不停靠",
+        3: "末班車已過",
+        4: "今日未營運"
+      };
+      return { text: statusMap[item.StopStatus] || "暫無動態", cls: "" };
+    }
+
+    async function fetchCurrent() {
+      const current = favorites.find(f => f.id === activeId);
+      if (!current) {
+        boardEl.innerHTML = `<div class="empty">請先新增或選擇一個喜好點</div>`;
+        return;
+      }
+
+      currentTitleEl.textContent = `目前顯示：${current.name}`;
+      boardEl.innerHTML = `<div class="empty">讀取中...</div>`;
+
+      try {
+        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(current.path)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+        updateTimeEl.textContent = `更新時間 ${nowStr}`;
+
+        if (!Array.isArray(data) || data.length === 0) {
+          boardEl.innerHTML = `<div class="empty">目前沒有查到即時資料</div>`;
+          return;
         }
 
-        return `<div><strong>${stopName}</strong>：${status}</div>`;
-      }).join("");
-
-      container.innerHTML = html;
-    } catch (err) {
-      container.textContent = "即時資料讀取失敗：" + err.message;
+        boardEl.innerHTML = data.map(item => {
+          const stopName = item.StopName?.Zh_tw || item.StationName?.Zh_tw || "未知站牌";
+          const dirText = item.Direction === 0 ? "去程" : item.Direction === 1 ? "返程" : "";
+          const badge = formatBusStatus(item);
+          return `
+            <div class="stop-card">
+              <div class="stop-info">
+                <div class="stop-name">${stopName}</div>
+                ${dirText ? `<div class="stop-dir">${dirText}</div>` : ""}
+              </div>
+              <div class="badge ${badge.cls}">${badge.text}</div>
+            </div>
+          `;
+        }).join("");
+      } catch (err) {
+        updateTimeEl.textContent = "更新失敗";
+        boardEl.innerHTML = `<div class="error">即時資料讀取失敗：${err.message}</div>`;
+      }
     }
-  }
 
-  // 網頁打開時自動抓一次，之後每 30 秒更新一次
-  loadBus101();
-  setInterval(loadBus101, 30000);
-</script>
+    // 新增喜好點表單控制
+    const toggleAddBtn = document.getElementById("toggleAddBtn");
+    const cancelAddBtn = document.getElementById("cancelAddBtn");
+    const addForm = document.getElementById("addForm");
+    const favTypeEl = document.getElementById("favType");
+    const busCityEl = document.getElementById("busCity");
+    const busRouteEl = document.getElementById("busRoute");
+    const customPathEl = document.getElementById("customPath");
+
+    toggleAddBtn.onclick = () => addForm.classList.toggle("open");
+    cancelAddBtn.onclick = () => addForm.classList.remove("open");
+
+    favTypeEl.onchange = () => {
+      const isBus = favTypeEl.value === "bus";
+      busCityEl.style.display = isBus ? "block" : "none";
+      busRouteEl.style.display = isBus ? "block" : "none";
+      customPathEl.style.display = isBus ? "none" : "block";
+    };
+
+    addForm.onsubmit = (e) => {
+      e.preventDefault();
+      const name = document.getElementById("favName").value.trim();
+      let path = "";
+
+      if (favTypeEl.value === "bus") {
+        const city = busCityEl.value;
+        const route = busRouteEl.value.trim();
+        if (!route) return alert("請輸入公車路線編號");
+        path = `/v2/Bus/EstimatedTimeOfArrival/City/${city}/${encodeURIComponent(route)}?$top=15&$format=JSON`;
+      } else {
+        path = customPathEl.value.trim();
+        if (!path.startsWith("/")) return alert("自訂路徑請以 / 開頭");
+      }
+
+      const newFav = {
+        id: "fav-" + Date.now(),
+        name,
+        type: favTypeEl.value,
+        path
+      };
+
+      favorites.push(newFav);
+      saveFavorites(favorites);
+      activeId = newFav.id;
+      addForm.reset();
+      addForm.classList.remove("open");
+      favTypeEl.onchange();
+      renderFavorites();
+      fetchCurrent();
+    };
+
+    deleteFavBtn.onclick = () => {
+      const current = favorites.find(f => f.id === activeId);
+      if (!current) return;
+      if (!confirm(`確定要刪除「${current.name}」嗎？`)) return;
+      favorites = favorites.filter(f => f.id !== activeId);
+      saveFavorites(favorites);
+      activeId = favorites[0]?.id || null;
+      renderFavorites();
+      fetchCurrent();
+    };
+
+    document.getElementById("refreshBtn").onclick = fetchCurrent;
+
+    // 初始化並每 30 秒自動更新
+    renderFavorites();
+    fetchCurrent();
+    setInterval(fetchCurrent, 30000);
+  </script>
+</body>
+</html>
