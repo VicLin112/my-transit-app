@@ -1259,6 +1259,18 @@
       syncPlanSelectsFromDom();
     }
 
+        // ---- 修正 601 / 606 循環線起迄站顯示 ----
+    const CUSTOM_DIR_LABELS = {
+      "City/Keelung:601": { a: "四腳亭", b: "基隆火車站（去程/經八堵國小）" },
+      "City/Keelung:606": { a: "四腳亭", b: "基隆火車站（去程/經八堵火車站）" }
+    };
+
+    // 寫入記憶體並更新 localStorage 快取
+    Object.assign(routeMetaCache, CUSTOM_DIR_LABELS);
+    try {
+      localStorage.setItem(ROUTE_META_KEY, JSON.stringify(routeMetaCache));
+    } catch (e) {}
+
   </script>
 </body>
 </html>
