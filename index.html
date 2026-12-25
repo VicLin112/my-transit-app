@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通勤轉乘助手 - 個人偏好設定</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 480px; margin: 24px auto; padding: 0 16px; background: #f8fafc; color: #1e293b; }
+    .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px; }
+    button { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 15px; }
+    button.secondary { background: #64748b; }
+    label { display: block; margin-top: 12px; font-weight: 600; font-size: 14px; }
+    input { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
+    #status { font-size: 13px; color: #059669; margin-top: 8px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>🚆 通勤轉乘助手</h2>
+    <div id="loggedOutView">
+      <p>登入 Google 帳號，跨裝置同步你的步行速度與轉乘緩衝設定。</p>
+      <button id="loginBtn">使用 Google 帳號登入</button>
+    </div>
+
+    <div id="loggedInView" class="hidden">
+      <p>歡迎，<strong id="userName"></strong></p>
+      <button id="logoutBtn" class="secondary">登出</button>
+    </div>
+  </div>
+
+  <div id="settingsCard" class="card hidden">
+    <h3>⚙️ 個人轉乘參數</h3>
+    <label>步行倍率 (1.0 = 正常，1.2 = 輕鬆走)</label>
+    <input type="number" id="walkRatio" step="0.05" min="0.5" max="2.5" />
+
+    <label>站內轉乘緩衝 (分鐘，台鐵 ↔ 捷運)</label>
+    <input type="number" id="railBufferMin" min="0" max="15" />
+
+    <label>站外轉乘緩衝 (分鐘，含過馬路等公車)</label>
+    <input type="number" id="busBufferMin" min="0" max="20" />
+
+    <label>查詢出發視窗 (分鐘內)</label>
+    <input type="number" id="timeWindowMin" min="10" max="120" />
+
+    <br /><br />
+    <button id="saveBtn">儲存到我的 Google 帳號</button>
+    <div id="status"></div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDvaE_XKscBm9prdg_ezqFIvqYefnBRpnA",
+      authDomain: "vic-individual-transfer-app.firebaseapp.com",
+      projectId: "vic-individual-transfer-app",
+      storageBucket: "vic-individual-transfer-app.firebasestorage.app",
+      messagingSenderId: "910700864606",
+      appId: "1:910700864606:web:f4310e6dcaf9a8edef40cf"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    const defaultSettings = {
+      walkRatio: 1.1,
+      railBufferMin: 3,
+      busBufferMin: 5,
+      timeWindowMin: 30
+    };
+
+    const loggedOutView = document.getElementById("loggedOutView");
+    const loggedInView = document.getElementById("loggedInView");
+    const settingsCard = document.getElementById("settingsCard");
+    const userName = document.getElementById("userName");
+    const status = document.getElementById("status");
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        alert("登入失敗：" + err.message);
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        loggedOutView.classList.add("hidden");
+        loggedInView.classList.remove("hidden");
+        settingsCard.classList.remove("hidden");
+        userName.textContent = user.displayName || user.email;
+        await loadSettings(user.uid);
+      } else {
+        loggedOutView.classList.remove("hidden");
+        loggedInView.classList.add("hidden");
+        settingsCard.classList.add("hidden");
+      }
+    });
+
+    async function loadSettings(uid) {
+      status.textContent = "讀取中...";
+      const docRef = doc(db, "users", uid);
+      const snap = await getDoc(docRef);
+      const data = snap.exists() ? snap.data() : defaultSettings;
+
+      document.getElementById("walkRatio").value = data.walkRatio ?? defaultSettings.walkRatio;
+      document.getElementById("railBufferMin").value = data.railBufferMin ?? defaultSettings.railBufferMin;
+      document.getElementById("busBufferMin").value = data.busBufferMin ?? defaultSettings.busBufferMin;
+      document.getElementById("timeWindowMin").value = data.timeWindowMin ?? defaultSettings.timeWindowMin;
+      status.textContent = snap.exists() ? "已載入雲端設定" : "尚未儲存過，顯示預設值";
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      status.textContent = "儲存中...";
+      const payload = {
+        walkRatio: parseFloat(document.getElementById("walkRatio").value),
+        railBufferMin: parseInt(document.getElementById("railBufferMin").value, 10),
+        busBufferMin: parseInt(document.getElementById("busBufferMin").value, 10),
+        timeWindowMin: parseInt(document.getElementById("timeWindowMin").value, 10),
+        updatedAt: new Date().toISOString()
+      };
+      try {
+        await setDoc(doc(db, "users", user.uid), payload, { merge: true });
+        status.textContent = "✅ 已同步儲存至你的 Google 帳號！";
+      } catch (err) {
+        status.textContent = "儲存失敗：" + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
