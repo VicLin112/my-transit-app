@@ -9,10 +9,17 @@
     .card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px; }
     button { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-size: 15px; }
     button.secondary { background: #64748b; }
+    button.danger { background: #ef4444; padding: 6px 10px; font-size: 13px; }
     label { display: block; margin-top: 12px; font-weight: 600; font-size: 14px; }
-    input { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; }
-    #status { font-size: 13px; color: #059669; margin-top: 8px; }
+    input { width: 100%; padding: 8px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; font-size: 14px; }
+    #status, #placeStatus { font-size: 13px; color: #059669; margin-top: 8px; }
     .hidden { display: none; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .row input { margin-top: 0; }
+    .place-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: #f1f5f9; border-radius: 8px; margin-top: 8px; }
+    .place-info { display: flex; flex-direction: column; }
+    .place-name { font-weight: 600; font-size: 14px; }
+    .place-detail { font-size: 12px; color: #64748b; margin-top: 2px; }
   </style>
 </head>
 <body>
@@ -20,7 +27,7 @@
   <div class="card">
     <h2>🚆 通勤轉乘助手</h2>
     <div id="loggedOutView">
-      <p>登入 Google 帳號，跨裝置同步你的步行速度與轉乘緩衝設定。</p>
+      <p>登入 Google 帳號，跨裝置同步你的步行速度、轉乘緩衝與常用地點。</p>
       <button id="loginBtn">使用 Google 帳號登入</button>
     </div>
 
@@ -30,6 +37,19 @@
     </div>
   </div>
 
+  <!-- 常用地點管理 -->
+  <div id="placesCard" class="card hidden">
+    <h3>📍 常用地點</h3>
+    <div class="row">
+      <input type="text" id="placeLabel" placeholder="標籤（如：家、公司）" style="flex: 1;" />
+      <input type="text" id="placeStation" placeholder="站名（如：暖暖、中原）" style="flex: 1.5;" />
+    </div>
+    <button id="addPlaceBtn" style="margin-top: 10px; width: 100%;">＋ 新增常用地點</button>
+    <div id="placesList"></div>
+    <div id="placeStatus"></div>
+  </div>
+
+  <!-- 個人轉乘參數 -->
   <div id="settingsCard" class="card hidden">
     <h3>⚙️ 個人轉乘參數</h3>
     <label>步行倍率 (1.0 = 正常，1.2 = 輕鬆走)</label>
@@ -72,14 +92,20 @@
       walkRatio: 1.1,
       railBufferMin: 3,
       busBufferMin: 5,
-      timeWindowMin: 30
+      timeWindowMin: 30,
+      savedPlaces: []
     };
+
+    let savedPlaces = [];
 
     const loggedOutView = document.getElementById("loggedOutView");
     const loggedInView = document.getElementById("loggedInView");
+    const placesCard = document.getElementById("placesCard");
     const settingsCard = document.getElementById("settingsCard");
     const userName = document.getElementById("userName");
     const status = document.getElementById("status");
+    const placeStatus = document.getElementById("placeStatus");
+    const placesList = document.getElementById("placesList");
 
     document.getElementById("loginBtn").addEventListener("click", async () => {
       try {
@@ -95,12 +121,14 @@
       if (user) {
         loggedOutView.classList.add("hidden");
         loggedInView.classList.remove("hidden");
+        placesCard.classList.remove("hidden");
         settingsCard.classList.remove("hidden");
         userName.textContent = user.displayName || user.email;
         await loadSettings(user.uid);
       } else {
         loggedOutView.classList.remove("hidden");
         loggedInView.classList.add("hidden");
+        placesCard.classList.add("hidden");
         settingsCard.classList.add("hidden");
       }
     });
@@ -115,8 +143,67 @@
       document.getElementById("railBufferMin").value = data.railBufferMin ?? defaultSettings.railBufferMin;
       document.getElementById("busBufferMin").value = data.busBufferMin ?? defaultSettings.busBufferMin;
       document.getElementById("timeWindowMin").value = data.timeWindowMin ?? defaultSettings.timeWindowMin;
+      savedPlaces = Array.isArray(data.savedPlaces) ? data.savedPlaces : [];
+      renderPlaces();
       status.textContent = snap.exists() ? "已載入雲端設定" : "尚未儲存過，顯示預設值";
     }
+
+    function renderPlaces() {
+      placesList.innerHTML = "";
+      if (savedPlaces.length === 0) {
+        placesList.innerHTML = `<p style="font-size:13px; color:#94a3b8; margin-top:12px;">尚未新增常用地點</p>`;
+        return;
+      }
+      savedPlaces.forEach((p, index) => {
+        const item = document.createElement("div");
+        item.className = "place-item";
+        item.innerHTML = `
+          <div class="place-info">
+            <span class="place-name">${p.label}</span>
+            <span class="place-detail">${p.station}</span>
+          </div>
+          <button class="danger" data-index="${index}">刪除</button>
+        `;
+        item.querySelector("button").addEventListener("click", async () => {
+          savedPlaces.splice(index, 1);
+          renderPlaces();
+          await syncPlaces();
+        });
+        placesList.appendChild(item);
+      });
+    }
+
+    async function syncPlaces() {
+      const user = auth.currentUser;
+      if (!user) return;
+      placeStatus.textContent = "同步中...";
+      try {
+        await setDoc(doc(db, "users", user.uid), {
+          savedPlaces,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        placeStatus.textContent = "✅ 常用地點已同步";
+        setTimeout(() => { placeStatus.textContent = ""; }, 2000);
+      } catch (err) {
+        placeStatus.textContent = "同步失敗：" + err.message;
+      }
+    }
+
+    document.getElementById("addPlaceBtn").addEventListener("click", async () => {
+      const labelEl = document.getElementById("placeLabel");
+      const stationEl = document.getElementById("placeStation");
+      const label = labelEl.value.trim();
+      const station = stationEl.value.trim();
+      if (!label || !station) {
+        alert("請填寫標籤和站名（例如：家 / 暖暖站）");
+        return;
+      }
+      savedPlaces.push({ label, station });
+      labelEl.value = "";
+      stationEl.value = "";
+      renderPlaces();
+      await syncPlaces();
+    });
 
     document.getElementById("saveBtn").addEventListener("click", async () => {
       const user = auth.currentUser;
@@ -127,6 +214,7 @@
         railBufferMin: parseInt(document.getElementById("railBufferMin").value, 10),
         busBufferMin: parseInt(document.getElementById("busBufferMin").value, 10),
         timeWindowMin: parseInt(document.getElementById("timeWindowMin").value, 10),
+        savedPlaces,
         updatedAt: new Date().toISOString()
       };
       try {
