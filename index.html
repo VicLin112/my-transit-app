@@ -126,6 +126,7 @@
     .eta-soon { background: #dcfce7; color: #15803d; }
     .muted-msg { font-size: 13px; color: #64748b; text-align: center; padding: 14px 0; }
     .err-msg { font-size: 13px; color: #dc2626; padding: 10px; background: #fef2f2; border-radius: 8px; line-height: 1.5; }
+    .info-msg { font-size: 12px; color: #1d4ed8; padding: 8px 10px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px; line-height: 1.5; }
     .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .chip {
       display: inline-flex;
@@ -192,13 +193,13 @@
       </select>
     </div>
     <div class="row" id="planArriveRow" style="display:none;">
-      <input type="time" id="planArriveTime" value="18:30" style="flex:1;" />
+      <input type="time" id="planArriveTime" value="19:00" style="flex:1;" />
       <span style="align-self:center; font-size:13px; color:#64748b;">前準時抵達</span>
     </div>
     <button id="calcPlanBtn" style="margin-top:10px; width:100%;">計算 Top 3 即時規劃建議</button>
     <div class="live-meta">
-      自動依終點判別轉乘站（起點站座位／時間優先）；區分 1061/1062 經暖暖區公所繞路時間。<br />
-      八堵站 (0920) 往臺北已內建官方 88 班預設時刻表，倒推免耗台鐵 API。
+      去程僅走 <strong>八堵站 (0920)</strong>（內建 88 班逆行時刻表）；返程回家支援 <strong>八堵 / 暖暖</strong> 雙站。<br />
+      已納入南港/臺北/板橋轉乘走動時間、尖離峰捷運等車間隔；30 分內發車自動補查即時誤點。
     </div>
     <div id="planResult" class="transit-list">
       <div class="muted-msg">選擇模式與起迄點後，按下「計算 Top 3 即時規劃建議」</div>
@@ -268,7 +269,7 @@
         <button class="dir-btn active out" data-tra-dir="1">A → B (往臺北/逆行)</button>
         <button class="dir-btn in" data-tra-dir="0">B → A (往基隆/順行)</button>
       </div>
-      <div class="live-meta">八堵站 (0920) 往臺北直接使用內建官方時刻表；其他車站/方向自動查詢 TDX。</div>
+      <div class="live-meta">八堵站 (0920) 往臺北使用內建官方時刻表；順行或其他車站自動查詢 TDX。</div>
       <div id="traList" class="transit-list"><div class="muted-msg">尚未查詢，請點擊「查詢台鐵」</div></div>
     </div>
     <div id="panel-taipei" class="hidden">
@@ -305,7 +306,7 @@
     <h3>⚙️ 個人轉乘參數</h3>
     <label>步行倍率 (1.0 = 正常，1.2 = 輕鬆走)</label>
     <input type="number" id="walkRatio" step="0.05" min="0.5" max="2.5" />
-    <label>站內轉乘緩衝 (分鐘，台鐵 ↔ 捷運)</label>
+    <label>站內轉乘預設緩衝 (分鐘，未知站備用)</label>
     <input type="number" id="railBufferMin" min="0" max="15" />
     <label>站外轉乘緩衝 (分鐘，含過馬路等公車)</label>
     <input type="number" id="busBufferMin" min="0" max="20" />
@@ -342,7 +343,7 @@
       { route: "1062", type: "InterCity" }, { route: "1088", type: "InterCity" }
     ];
     const defaultSettings = {
-      walkRatio: 1.1, railBufferMin: 3, busBufferMin: 5, timeWindowMin: 30,
+      walkRatio: 1.1, railBufferMin: 5, busBufferMin: 5, timeWindowMin: 30,
       savedPlaces: [], keelungRoutes: DEFAULT_KL_ROUTES
     };
     let savedPlaces = [];
@@ -483,6 +484,45 @@
       {TrainNo:"2133",type:"區間",dep:"05:08"},{TrainNo:"1117",type:"區間",dep:"05:34"},{TrainNo:"1123",type:"區間",dep:"05:58"},{TrainNo:"4103",type:"區間",dep:"06:10"},{TrainNo:"1121",type:"區間",dep:"06:26"},{TrainNo:"1007",type:"區間快",dep:"06:33"},{TrainNo:"4107",type:"區間",dep:"06:39"},{TrainNo:"2007",type:"區間快",dep:"06:44"},{TrainNo:"1129",type:"區間",dep:"06:55"},{TrainNo:"2153",type:"區間",dep:"07:06"},{TrainNo:"4003",type:"區間快",dep:"07:14"},{TrainNo:"1131",type:"區間",dep:"07:21"},{TrainNo:"4111",type:"區間",dep:"07:26"},{TrainNo:"1137",type:"區間",dep:"07:53"},{TrainNo:"4113",type:"區間",dep:"07:58"},{TrainNo:"1143",type:"區間",dep:"08:04"},{TrainNo:"4007",type:"區間快",dep:"08:11"},{TrainNo:"1139",type:"區間",dep:"08:27"},{TrainNo:"4119",type:"區間",dep:"08:32"},{TrainNo:"4013",type:"區間快",dep:"08:45"},{TrainNo:"1147",type:"區間",dep:"08:49"},{TrainNo:"2173",type:"區間",dep:"09:05"},{TrainNo:"4123",type:"區間",dep:"09:10"},{TrainNo:"1151",type:"區間",dep:"09:27"},{TrainNo:"1157",type:"區間",dep:"09:45"},{TrainNo:"4131",type:"區間",dep:"09:50"},{TrainNo:"1163",type:"區間",dep:"10:06"},{TrainNo:"4017",type:"區間快",dep:"10:14"},{TrainNo:"1161",type:"區間",dep:"10:27"},{TrainNo:"4135",type:"區間",dep:"10:33"},{TrainNo:"1167",type:"區間",dep:"10:46"},{TrainNo:"2193",type:"區間",dep:"11:08"},{TrainNo:"4137",type:"區間",dep:"11:11"},{TrainNo:"1171",type:"區間",dep:"11:27"},{TrainNo:"4019",type:"區間快",dep:"11:34"},{TrainNo:"1177",type:"區間",dep:"11:39"},{TrainNo:"1183",type:"區間",dep:"11:50"},{TrainNo:"1181",type:"區間",dep:"12:03"},{TrainNo:"4151",type:"區間",dep:"12:24"},{TrainNo:"1187",type:"區間",dep:"12:35"},{TrainNo:"2213",type:"區間",dep:"13:00"},{TrainNo:"1191",type:"區間",dep:"13:27"},{TrainNo:"4171",type:"區間",dep:"13:32"},{TrainNo:"1197",type:"區間",dep:"13:40"},{TrainNo:"1203",type:"區間",dep:"14:06"},{TrainNo:"4173",type:"區間",dep:"14:12"},{TrainNo:"1201",type:"區間",dep:"14:27"},{TrainNo:"1207",type:"區間",dep:"14:47"},{TrainNo:"4177",type:"區間",dep:"14:55"},{TrainNo:"2233",type:"區間",dep:"15:02"},{TrainNo:"1211",type:"區間",dep:"15:28"},{TrainNo:"1217",type:"區間",dep:"15:34"},{TrainNo:"4183",type:"區間",dep:"15:41"},{TrainNo:"1221",type:"區間",dep:"16:02"},{TrainNo:"1223",type:"區間",dep:"16:23"},{TrainNo:"1227",type:"區間",dep:"16:31"},{TrainNo:"1231",type:"區間",dep:"16:48"},{TrainNo:"4191",type:"區間",dep:"17:00"},{TrainNo:"2253",type:"區間",dep:"17:10"},{TrainNo:"1235",type:"區間",dep:"17:37"},{TrainNo:"4193",type:"區間",dep:"17:40"},{TrainNo:"1237",type:"區間",dep:"17:56"},{TrainNo:"1243",type:"區間",dep:"18:09"},{TrainNo:"4197",type:"區間",dep:"18:17"},{TrainNo:"1241",type:"區間",dep:"18:26"},{TrainNo:"1247",type:"區間",dep:"18:43"},{TrainNo:"1251",type:"區間",dep:"19:08"},{TrainNo:"2275",type:"區間",dep:"19:26"},{TrainNo:"4209",type:"區間",dep:"19:36"},{TrainNo:"1257",type:"區間",dep:"19:39"},{TrainNo:"4211",type:"區間",dep:"19:52"},{TrainNo:"1261",type:"區間",dep:"20:03"},{TrainNo:"4215",type:"區間",dep:"20:11"},{TrainNo:"1263",type:"區間",dep:"20:27"},{TrainNo:"4221",type:"區間",dep:"20:39"},{TrainNo:"1267",type:"區間",dep:"20:44"},{TrainNo:"1273",type:"區間",dep:"21:09"},{TrainNo:"4225",type:"區間",dep:"21:22"},{TrainNo:"1271",type:"區間",dep:"21:38"},{TrainNo:"4235",type:"區間",dep:"21:49"},{TrainNo:"1281",type:"區間",dep:"22:00"},{TrainNo:"4035",type:"區間快",dep:"22:19"},{TrainNo:"1283",type:"區間",dep:"22:26"},{TrainNo:"4241",type:"區間",dep:"22:48"},{TrainNo:"1287",type:"區間",dep:"22:52"},{TrainNo:"1289",type:"區間",dep:"23:18"},{TrainNo:"4243",type:"區間",dep:"23:30"},{TrainNo:"4041",type:"區間快",dep:"23:39"}
     ];
 
+    // 各轉乘站「台鐵下車 ↔ 捷運月台」基準步行分鐘數（可依體感微調）
+    const XFER_WALK_BASE_MIN = {
+      "南港站": 6,
+      "松山站": 4,
+      "臺北站": 9,
+      "板橋站": 10
+    };
+
+    const BUS_XFER_RULE = {
+      "601": { isDirect: false, dropStop: "八堵國小", busRideMin: 12, walkToRailMin: 6 },
+      "787": { isDirect: false, dropStop: "八堵國小", busRideMin: 12, walkToRailMin: 6 },
+      "606": { isDirect: false, dropStop: "八堵火車站", busRideMin: 14, walkToRailMin: 2 },
+      "R86": { isDirect: false, dropStop: "八堵火車站", busRideMin: 14, walkToRailMin: 2 },
+      "R86A": { isDirect: false, dropStop: "八堵火車站", busRideMin: 14, walkToRailMin: 2 },
+      "1061": { isDirect: true, dropStop: "忠孝復興/忠孝新生（國道直達）", busRideMin: 40, walkToRailMin: 4 },
+      "1062": { isDirect: true, dropStop: "忠孝復興/松山（國道直達）", busRideMin: 40, walkToRailMin: 4 },
+      "1088": { isDirect: true, dropStop: "南港/松山捷運站（國道直達）", busRideMin: 35, walkToRailMin: 4 }
+    };
+
+    const DEST_MRT_MAP = {
+      "台北家": { xferStation: "松山站（綠線起點，易有座位）", railRideMin: 25, mrtName: "松山新店線（G）直達萬隆", mrtRideMin: 24, stationId: "0990" },
+      "地研":   { xferStation: "南港站（近起點站，易有座位）", railRideMin: 20, mrtName: "板南線（BL）往忠孝新生", mrtRideMin: 14, stationId: "0980" },
+      "年會":   { xferStation: "南港站（僅 1 站）", railRideMin: 20, mrtName: "板南線（BL）往南港展覽館", mrtRideMin: 4, stationId: "0980" },
+      "大C":    { xferStation: "松山站（綠線起點，易有座位）", railRideMin: 25, mrtName: "松山新店線（G）往南京復興", mrtRideMin: 8, stationId: "0990" },
+      "小C":    { xferStation: "臺北站（時間優先，轉紅線快）", railRideMin: 30, mrtName: "淡水信義線（R）往民權西路", mrtRideMin: 7, stationId: "1000" },
+      "公司":   { xferStation: "板橋站（轉環狀線順）", railRideMin: 38, mrtName: "環狀線（Y）往中原", mrtRideMin: 12, stationId: "1020" }
+    };
+
+    function isPeakHour(nowMin, isWeekday = true) {
+      return isWeekday && (
+        (nowMin >= 7 * 60 && nowMin <= 9 * 60) ||
+        (nowMin >= 17 * 60 && nowMin <= 19 * 60 + 30)
+      );
+    }
+    function getMrtWaitBufferMin(nowMin, isWeekday = true) {
+      // 尖峰/離峰沒趕上再等下一班的保守緩衝
+      return isPeakHour(nowMin, isWeekday) ? 4 : 8;
+    }
+
     async function fetchWithRetry(url, retryMs = 1200) {
       let res = await fetch(url);
       if (res.status === 429) { await new Promise(r => setTimeout(r, retryMs)); res = await fetch(url); }
@@ -552,50 +592,13 @@
       return !["普悠瑪", "太魯閣", "新自強", "3000", "觀光", "團體", "專列"].some(k => n.includes(k));
     }
 
-    const BUS_XFER_RULE = {
-      "601": { isDirect: false, dropStop: "八堵國小", busRideMin: 12, walkToRailMin: 6 },
-      "787": { isDirect: false, dropStop: "八堵國小", busRideMin: 12, walkToRailMin: 6 },
-      "606": { isDirect: false, dropStop: "八堵火車站", busRideMin: 14, walkToRailMin: 2 },
-      "R86": { isDirect: false, dropStop: "八堵火車站", busRideMin: 14, walkToRailMin: 2 },
-      "R86A": { isDirect: false, dropStop: "八堵火車站", busRideMin: 14, walkToRailMin: 2 },
-      "1061": { isDirect: true, dropStop: "台北捷運站（國道直達）", busRideMin: 40, walkToRailMin: 4 },
-      "1062": { isDirect: true, dropStop: "台北捷運站（國道直達）", busRideMin: 40, walkToRailMin: 4 },
-      "1088": { isDirect: true, dropStop: "南港/松山捷運站（國道直達）", busRideMin: 35, walkToRailMin: 4 }
-    };
-    const DEST_MRT_MAP = {
-      "台北家": { xferStation: "松山站（綠線起點，易有座位）", railRideMin: 25, mrtName: "松山新店線（G）直達萬隆", mrtRideMin: 24 },
-      "地研":   { xferStation: "南港站（近起點站，易有座位）", railRideMin: 20, mrtName: "板南線（BL）往忠孝新生", mrtRideMin: 14 },
-      "年會":   { xferStation: "南港站（僅 1 站）", railRideMin: 20, mrtName: "板南線（BL）往南港展覽館", mrtRideMin: 4 },
-      "大C":    { xferStation: "松山站（綠線起點，易有座位）", railRideMin: 25, mrtName: "松山新店線（G）往南京復興", mrtRideMin: 8 },
-      "小C":    { xferStation: "臺北站（時間優先，轉紅線快）", railRideMin: 30, mrtName: "淡水信義線（R）往民權西路", mrtRideMin: 7 },
-      "公司":   { xferStation: "板橋站（轉環狀線順）", railRideMin: 38, mrtName: "環狀線（Y）往中原", mrtRideMin: 12 }
-    };
-
-    function getEstimatedMinTrip(origin, dest, walkRatio) {
-      let base = 60;
-      if ((origin === "家" && dest === "公司") || (origin === "公司" && dest === "家")) base = 90;
-      else if (dest === "台北家" || origin === "台北家") base = 70;
-      else if (["地研", "大C", "小C"].includes(dest) || ["地研", "大C", "小C"].includes(origin)) base = 75;
-      else if (dest === "年會" || origin === "年會") base = 55;
-      return Math.ceil(base * Math.max(1, (walkRatio || 1.1) / 1.1));
-    }
-    function getSmartArriveTime() {
-      const origin = document.getElementById("planOriginSelect")?.value || "", dest = document.getElementById("planDestSelect")?.value || "";
-      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
-      const d = new Date(Date.now() + (getEstimatedMinTrip(origin, dest, walkRatio) + 10) * 60000);
-      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-    }
-    function refreshArriveInputIfNeeded() {
-      if (planMode !== "arrive") return;
-      const input = document.getElementById("planArriveTime"); if (!input) return;
-      const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes(), selMin = hhmmToMin(input.value);
-      const minTrip = getEstimatedMinTrip(document.getElementById("planOriginSelect")?.value || "", document.getElementById("planDestSelect")?.value || "", parseFloat(document.getElementById("walkRatio")?.value) || 1.1);
-      if (selMin === null || selMin <= nowMin + Math.floor(minTrip * 0.7)) input.value = getSmartArriveTime();
-    }
-
-    async function fetchTraTimetable(stationId) {
-      if (stationId === "0920" && typeof STATIC_TRA_BADU_WEST !== "undefined") {
-        return STATIC_TRA_BADU_WEST.map(t => ({ TrainNo: t.TrainNo, TrainTypeName: { Zh_tw: t.type }, Direction: 1, DepartureTime: t.dep, ScheduledDepartureTime: t.dep, StartingStationName: { Zh_tw: "八堵" }, EndingStationName: { Zh_tw: "往臺北" } }));
+    async function fetchTraTimetable(stationId, dir = 1) {
+      if (stationId === "0920" && dir === 1) {
+        return STATIC_TRA_BADU_WEST.map(t => ({
+          TrainNo: t.TrainNo, TrainTypeName: { Zh_tw: t.type }, Direction: 1,
+          DepartureTime: t.dep, ScheduledDepartureTime: t.dep,
+          StartingStationName: { Zh_tw: "八堵" }, EndingStationName: { Zh_tw: "往臺北" }
+        }));
       }
       const today = getTodayDateStr();
       const candidates = [
@@ -620,6 +623,38 @@
       throw new Error(`台鐵端點全數失敗：${logs.join(" ｜ ")}`);
     }
 
+    // 30 分鐘內才補抓即時看板，回傳 { TrainNo: delayMin }
+    async function fetchTraLiveDelays(stationId) {
+      const delayMap = {};
+      const paths = [
+        `/v3/Rail/TRA/StationLiveBoard/Station/${stationId}?$format=JSON`,
+        `/v2/Rail/TRA/LiveBoard/Station/${stationId}?$format=JSON`
+      ];
+      for (const path of paths) {
+        try {
+          const res = await fetchWithRetry(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+          if (!res.ok) continue;
+          const json = await res.json();
+          const list = json.StationLiveBoards || json.TrainLiveBoards || (Array.isArray(json) ? json : []);
+          if (Array.isArray(list) && list.length > 0) {
+            list.forEach(item => {
+              if (item.TrainNo) delayMap[String(item.TrainNo)] = Number(item.DelayTime || 0);
+            });
+            return delayMap;
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    function pickInverseTraCandidates(allTrains, deadlineXferArrMin, railRideMin) {
+      return allTrains
+        .map(t => ({ ...t, estXferArrMin: t.depMin + railRideMin }))
+        .filter(t => t.estXferArrMin <= deadlineXferArrMin)
+        .sort((a, b) => b.depMin - a.depMin)
+        .slice(0, 2); // 取最晚可達（壓線）＋前一班（保險）共兩班
+    }
+
     async function loadKlSequentiallyForPlan() {
       const routes = (window.myKeelungRoutes || []).slice(0, 8), collected = [];
       for (const { route, type } of routes) {
@@ -635,10 +670,29 @@
       return collected;
     }
 
-    const RETURN_EXPRESS_ROUTES = ["1061", "1062", "1088"];
-    function getMoveToExpressStopMin(origin, walkRatio) { return Math.ceil((origin === "小C" ? 18 : 12) * walkRatio); }
+    function getEstimatedMinTrip(origin, dest, walkRatio) {
+      let base = 60;
+      if ((origin === "家" && dest === "公司") || (origin === "公司" && dest === "家")) base = 95;
+      else if (dest === "台北家" || origin === "台北家") base = 75;
+      else if (["地研", "大C", "小C"].includes(dest) || ["地研", "大C", "小C"].includes(origin)) base = 80;
+      else if (dest === "年會" || origin === "年會") base = 60;
+      return Math.ceil(base * Math.max(1, (walkRatio || 1.1) / 1.1));
+    }
+    function getSmartArriveTime() {
+      const origin = document.getElementById("planOriginSelect")?.value || "", dest = document.getElementById("planDestSelect")?.value || "";
+      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
+      const d = new Date(Date.now() + (getEstimatedMinTrip(origin, dest, walkRatio) + 15) * 60000);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+    function refreshArriveInputIfNeeded() {
+      if (planMode !== "arrive") return;
+      const input = document.getElementById("planArriveTime"); if (!input) return;
+      const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes(), selMin = hhmmToMin(input.value);
+      const minTrip = getEstimatedMinTrip(document.getElementById("planOriginSelect")?.value || "", document.getElementById("planDestSelect")?.value || "", parseFloat(document.getElementById("walkRatio")?.value) || 1.1);
+      if (selMin === null || selMin <= nowMin + Math.floor(minTrip * 0.7)) input.value = getSmartArriveTime();
+    }
 
-          document.querySelectorAll("[data-plan-mode]").forEach(btn => {
+         document.querySelectorAll("[data-plan-mode]").forEach(btn => {
       btn.addEventListener("click", () => {
         planMode = btn.dataset.planMode;
         document.querySelectorAll("[data-plan-mode]").forEach(b => b.classList.remove("active"));
@@ -651,88 +705,213 @@
     document.getElementById("planDestSelect")?.addEventListener("change", refreshArriveInputIfNeeded);
 
     document.getElementById("calcPlanBtn").addEventListener("click", async () => {
-      const origin = document.getElementById("planOriginSelect").value, dest = document.getElementById("planDestSelect").value, resEl = document.getElementById("planResult");
+      const origin = document.getElementById("planOriginSelect").value;
+      const dest = document.getElementById("planDestSelect").value;
+      const resEl = document.getElementById("planResult");
       if (origin === dest) { resEl.innerHTML = `<div class="muted-msg">起點與終點相同，請重新選擇</div>`; return; }
+
       const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
-      const railBuffer = parseInt(document.getElementById("railBufferMin")?.value, 10) || 3;
+      const railBuffer = parseInt(document.getElementById("railBufferMin")?.value, 10) || 5;
       const busBuffer = parseInt(document.getElementById("busBufferMin")?.value, 10) || 5;
       const timeWindow = parseInt(document.getElementById("timeWindowMin")?.value, 10) || 30;
-      const now = new Date(), nowTotalMin = now.getHours() * 60 + now.getMinutes(), hour = now.getHours();
+      const now = new Date(), nowTotalMin = now.getHours() * 60 + now.getMinutes();
+      const isWeekday = now.getDay() >= 1 && now.getDay() <= 5;
+      const peakLabel = isPeakHour(nowTotalMin, isWeekday) ? "尖峰" : "離峰";
+      const mrtWaitMin = getMrtWaitBufferMin(nowTotalMin, isWeekday);
+      const isReturningHome = dest === "家";
 
       let targetArrMin = null;
       if (planMode === "arrive") {
-        const input = document.getElementById("planArriveTime"); targetArrMin = hhmmToMin(input?.value);
-        const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
-        if (targetArrMin === null || targetArrMin <= nowTotalMin) { resEl.innerHTML = `<div class="err-msg">⚠️ 設定的目標時間（${input?.value || "未填"}）已經過了，建議改設 <strong>${getSmartArriveTime()}</strong> 之後。</div>`; return; }
-        if (targetArrMin - nowTotalMin < minTrip) {
-          const suggested = getSmartArriveTime();
-          resEl.innerHTML = `<div class="err-msg">⚠️ 距離目標時間只剩 <strong>${targetArrMin - nowTotalMin} 分鐘</strong>，「${origin} → ${dest}」通常至少需約 <strong>${minTrip} 分鐘</strong>。<br /><button type="button" id="applySmartTimeBtn" style="margin-top:8px; padding:5px 10px; font-size:12px;">一鍵套用建議時間 ${suggested}</button></div>`;
-          document.getElementById("applySmartTimeBtn")?.addEventListener("click", () => { input.value = suggested; resEl.innerHTML = `<div class="muted-msg">已更新為 ${suggested}，請再按一次計算</div>`; });
+        const input = document.getElementById("planArriveTime");
+        targetArrMin = hhmmToMin(input?.value);
+        if (targetArrMin === null || targetArrMin <= nowTotalMin) {
+          resEl.innerHTML = `<div class="err-msg">⚠️ 設定的目標時間已過，建議改設 <strong>${getSmartArriveTime()}</strong> 之後。</div>`;
           return;
         }
       }
 
-      resEl.innerHTML = `<div class="muted-msg">正在抓取即時公車與匹配八堵站官方時刻表...</div>`;
-      let allTrains = [], traWarnMsg = "";
-      try {
-        const traList = await fetchTraTimetable("0920");
-        allTrains = traList.filter(t => t.Direction === 1 && isTpassAllowed(t)).map(t => ({ ...t, depMin: hhmmToMin((t.DepartureTime || t.ScheduledDepartureTime || "").slice(0, 5)) })).filter(t => t.depMin !== null && t.depMin >= nowTotalMin).sort((a, b) => a.depMin - b.depMin);
-      } catch (err) { traWarnMsg = err.message; }
+      resEl.innerHTML = `<div class="muted-msg">正在計算轉乘動線與匹配台鐵時刻表...</div>`;
 
-      if (!Array.isArray(cachedKlData) || cachedKlData.length === 0) cachedKlData = await loadKlSequentiallyForPlan();
-      const mrtInfo = DEST_MRT_MAP[dest] || { xferStation: "南港站", railRideMin: 20, mrtName: `捷運往${dest}`, mrtRideMin: 15 };
+      // === 返程回家（終點＝家，支援八堵 0920 或 暖暖 0930） ===
+      if (isReturningHome) {
+        const origInfo = DEST_MRT_MAP[origin] || { xferStation: "臺北站", railRideMin: 30, mrtName: `捷運往轉乘站`, mrtRideMin: 15, stationId: "1000" };
+        const xferKey = origInfo.xferStation.split("（")[0];
+        const xferWalkMin = Math.ceil((XFER_WALK_BASE_MIN[xferKey] ?? railBuffer) * walkRatio);
+        const lastLegMin = Math.ceil(18 * walkRatio) + busBuffer; // 八堵/暖暖回十六坑公車+步行預估
 
-      let rawBusCandidates = (cachedKlData || []).filter(item => item.stopName.includes("十六坑") && item.EstimateTime !== undefined && item.EstimateTime >= 0).map(item => ({ ...item, waitMin: Math.round(item.EstimateTime / 60) })).filter(item => planMode === "arrive" || item.waitMin <= timeWindow);
-      if (rawBusCandidates.length === 0) rawBusCandidates = [{ route: "R86", subRoute: "", waitMin: 5, isFallback: true }, { route: "601", subRoute: "", waitMin: 15, isFallback: true }, { route: "1062", subRoute: "", waitMin: 25, isFallback: true }];
+        let traWarnMsg = "", allTrains = [];
+        try {
+          const list = await fetchTraTimetable(origInfo.stationId, 0);
+          allTrains = list.filter(t => t.Direction === 0 && isTpassAllowed(t))
+            .map(t => ({ ...t, depMin: hhmmToMin((t.DepartureTime || t.ScheduledDepartureTime || "").slice(0, 5)) }))
+            .filter(t => t.depMin !== null && t.depMin >= nowTotalMin)
+            .sort((a, b) => a.depMin - b.depMin);
+        } catch (err) { traWarnMsg = err.message; }
 
-      const isNightReturnC = (hour >= 21 && (origin === "大C" || origin === "小C") && dest === "家");
-      if (isNightReturnC) {
-        const filtered = rawBusCandidates.filter(bus => !RETURN_EXPRESS_ROUTES.includes(bus.route) || (!bus.isFallback && bus.waitMin >= getMoveToExpressStopMin(origin, walkRatio) && bus.waitMin <= (hour >= 22 ? 35 : 40)));
-        if (filtered.length > 0) rawBusCandidates = filtered;
+        let delayMap = null;
+        const nearest = allTrains[0];
+        if (nearest && nearest.depMin - nowTotalMin <= 30) {
+          delayMap = await fetchTraLiveDelays(origInfo.stationId);
+          if (delayMap) {
+            allTrains = allTrains.map(t => {
+              const d = delayMap[String(t.TrainNo)] || 0;
+              return { ...t, delayMin: d, depMin: t.depMin + d };
+            });
+          }
+        }
+
+        const firstStageMin = origInfo.mrtRideMin + xferWalkMin + mrtWaitMin;
+        const cards = [];
+        if (planMode === "arrive" && targetArrMin !== null) {
+          const latestLeaveRailStation = targetArrMin - lastLegMin;
+          const picks = pickInverseTraCandidates(allTrains, latestLeaveRailStation, origInfo.railRideMin);
+          picks.forEach((t, idx) => {
+            const leaveOrigin = t.depMin - firstStageMin;
+            const estHome = t.depMin + origInfo.railRideMin + lastLegMin;
+            const earlyDiff = targetArrMin - estHome;
+            const delayTag = t.delayMin > 0 ? `（誤點 +${t.delayMin} 分）` : (delayMap ? "（即時準點）" : "");
+            cards.push(`<div class="transit-item" style="flex-direction:column; align-items:flex-start; gap:6px; background:${idx === 0 ? "#f0fdf4" : "#eff6ff"}; border-color:${idx === 0 ? "#bbf7d0" : "#bfdbfe"};">
+              <div style="font-size:14px; font-weight:700; color:${idx === 0 ? "#166534" : "#1e40af"};">${idx === 0 ? "壓線首選" : "保險前一班"}｜預估 <strong>${addMinutesToHHMM(estHome, 0)}</strong> 到家（提早 ${earlyDiff} 分）</div>
+              <div style="font-size:13px; line-height:1.6;">
+                <div>① <strong>最晚 ${addMinutesToHHMM(leaveOrigin, 0)}</strong> 從「${origin}」出發 → 捷運約 ${origInfo.mrtRideMin} 分＋${xferKey}步行約 ${xferWalkMin} 分＋${peakLabel}等車 ${mrtWaitMin} 分</div>
+                <div>② <strong>台鐵順行：</strong><strong>${addMinutesToHHMM(t.depMin, 0)}</strong> ${xferKey}開 ${t.TrainTypeName?.Zh_tw || ""} ${t.TrainNo || ""} 次 ${delayTag} → <strong>${addMinutesToHHMM(t.depMin + origInfo.railRideMin, 0)}</strong> 抵八堵／暖暖</div>
+                <div>③ <strong>最後一段：</strong>八堵／暖暖 轉乘基隆公車或步行回「家（十六坑）」（約 ${lastLegMin} 分）</div>
+              </div>
+            </div>`);
+          });
+          if (cards.length === 0) {
+            cards.push(`<div class="err-msg">⚠️ 查無符合 <strong>${addMinutesToHHMM(targetArrMin, 0)}</strong> 前到家的順行台鐵班次（可能 TDX 順行資料暫缺或時間已來不及）。建議切到「台鐵(月票)」手動確認順行時刻，或評估 1061/1062/1088 客運。</div>`);
+          }
+        } else {
+          const earliest = allTrains.find(t => t.depMin >= nowTotalMin + firstStageMin);
+          if (earliest) {
+            const estHome = earliest.depMin + origInfo.railRideMin + lastLegMin;
+            const delayTag = earliest.delayMin > 0 ? `（誤點 +${earliest.delayMin} 分）` : (delayMap ? "（即時準點）" : "");
+            cards.push(`<div class="transit-item" style="flex-direction:column; align-items:flex-start; gap:6px; background:#f0fdf4; border-color:#bbf7d0;">
+              <div style="font-size:14px; font-weight:700; color:#166534;">最快返家｜預估 <strong>${addMinutesToHHMM(estHome, 0)}</strong> 抵達「家」</div>
+              <div style="font-size:13px; line-height:1.6;">
+                <div>① 現在從「${origin}」出發 → 捷運約 ${origInfo.mrtRideMin} 分＋${xferKey}步行約 ${xferWalkMin} 分＋${peakLabel}等車 ${mrtWaitMin} 分</div>
+                <div>② <strong>台鐵順行：</strong><strong>${addMinutesToHHMM(earliest.depMin, 0)}</strong> ${xferKey}開 ${earliest.TrainTypeName?.Zh_tw || ""} ${earliest.TrainNo || ""} 次 ${delayTag} → 八堵／暖暖（約 ${origInfo.railRideMin} 分）</div>
+                <div>③ <strong>最後一段：</strong>八堵／暖暖 轉乘基隆公車或步行回家（約 ${lastLegMin} 分）</div>
+              </div>
+            </div>`);
+          } else {
+            cards.push(`<div class="err-msg">⚠️ 目前暫無可匹配的順行台鐵資料，建議至「台鐵(月票)」分頁查詢 ${xferKey} 順行車次。</div>`);
+          }
+        }
+        resEl.innerHTML = (traWarnMsg ? `<div class="err-msg" style="font-size:12px;">⚠️ ${traWarnMsg}</div>` : "") + cards.join("");
+        return;
       }
 
-      let evaluated = rawBusCandidates.map(bus => {
+      // === 出門（去程，只認八堵站 0920） ===
+      const mrtInfo = DEST_MRT_MAP[dest] || { xferStation: "南港站", railRideMin: 20, mrtName: `捷運往${dest}`, mrtRideMin: 15 };
+      const xferKey = mrtInfo.xferStation.split("（")[0];
+      const xferWalkMin = Math.ceil((XFER_WALK_BASE_MIN[xferKey] ?? railBuffer) * walkRatio);
+      const railToDestMin = xferWalkMin + mrtWaitMin + mrtInfo.mrtRideMin;
+
+      let allTrains = [], traWarnMsg = "";
+      try {
+        const traList = await fetchTraTimetable("0920", 1);
+        allTrains = traList.filter(t => t.Direction === 1 && isTpassAllowed(t))
+          .map(t => ({ ...t, depMin: hhmmToMin((t.DepartureTime || t.ScheduledDepartureTime || "").slice(0, 5)) }))
+          .filter(t => t.depMin !== null && t.depMin >= nowTotalMin)
+          .sort((a, b) => a.depMin - b.depMin);
+      } catch (err) { traWarnMsg = err.message; }
+
+      // 30 分鐘內才補查台鐵即時誤點
+      let delayMap = null;
+      const nextTrain = allTrains[0];
+      if (nextTrain && nextTrain.depMin - nowTotalMin <= 30) {
+        delayMap = await fetchTraLiveDelays("0920");
+        if (delayMap) {
+          allTrains = allTrains.map(t => {
+            const d = delayMap[String(t.TrainNo)] || 0;
+            return { ...t, delayMin: d, depMin: t.depMin + d };
+          });
+        }
+      }
+
+      if (!Array.isArray(cachedKlData) || cachedKlData.length === 0) cachedKlData = await loadKlSequentiallyForPlan();
+
+      // 倒推模式：反抓轉乘站到站前最後兩班台鐵，再往回推八堵與出門時間
+      if (planMode === "arrive" && targetArrMin !== null) {
+        const xferArrDeadline = targetArrMin - railToDestMin;
+        const picks = pickInverseTraCandidates(allTrains, xferArrDeadline, mrtInfo.railRideMin);
+        const notes = [];
+        if (picks.length === 0) {
+          resEl.innerHTML = `<div class="err-msg">⚠️ 扣除捷運（${mrtInfo.mrtRideMin} 分）＋${xferKey}步行（${xferWalkMin} 分）＋${peakLabel}等車（${mrtWaitMin} 分）後，最晚需 <strong>${addMinutesToHHMM(xferArrDeadline, 0)}</strong> 前抵達 ${xferKey}，已無符合的八堵台鐵班次。</div>`;
+          return;
+        }
+        const earlyGap = targetArrMin - (picks[0].depMin + mrtInfo.railRideMin + railToDestMin);
+        if (picks[0].depMin - nowTotalMin > 55) {
+          notes.push(`<div class="info-msg">💡 距離建議搭車時間還早（超過 50 分鐘），接近出發前再查即時公車會更準。</div>`);
+        }
+        const busEstMin = Math.ceil((14 + 4) * walkRatio) + busBuffer; // 八堵公車+步行+緩衝保守值
+        const cards = picks.map((t, i) => {
+          const estArr = t.depMin + mrtInfo.railRideMin + railToDestMin;
+          const mustArriveBadu = t.depMin - busBuffer;
+          const leaveHomeEst = mustArriveBadu - Math.ceil(16 * walkRatio);
+          const delayTag = t.delayMin > 0 ? ` <span style="color:#dc2626;">(誤點+${t.delayMin}分)</span>` : (delayMap && t.depMin - nowTotalMin <= 30 ? " (即時準點)" : "");
+          const title = i === 0 ? "方案一（壓線最晚班次）" : "方案二（保險前一班）";
+          const bg = i === 0 ? "#f0fdf4" : "#eff6ff", bd = i === 0 ? "#bbf7d0" : "#bfdbfe", col = i === 0 ? "#166534" : "#1e40af";
+          return `<div class="transit-item" style="flex-direction:column; align-items:flex-start; gap:6px; background:${bg}; border-color:${bd};">
+            <div style="font-size:14px; font-weight:700; color:${col};">${title}｜預估 <strong>${addMinutesToHHMM(estArr, 0)}</strong> 到「${dest}」（提早 ${Math.max(0, targetArrMin - estArr)} 分）</div>
+            <div style="font-size:13px; line-height:1.6;">
+              <div>① <strong>前段倒推：</strong>最晚約 <strong>${addMinutesToHHMM(leaveHomeEst, 0)}</strong> 前從家搭公車（601/606/R86）→ <strong>${addMinutesToHHMM(mustArriveBadu, 0)}</strong> 前抵達八堵站</div>
+              <div>② <strong>台鐵：</strong><strong>${addMinutesToHHMM(t.depMin, 0)}</strong> 八堵開 <strong>${t.TrainTypeName?.Zh_tw || ""} ${t.TrainNo || ""} 次</strong>${delayTag} → <strong>${addMinutesToHHMM(t.depMin + mrtInfo.railRideMin, 0)}</strong> 抵達 <strong>${xferKey}</strong>（TPASS）</div>
+              <div>③ <strong>捷運：</strong>${xferKey} 步行約 ${xferWalkMin} 分＋${peakLabel}等車 ${mrtWaitMin} 分 → <strong>${mrtInfo.mrtName}</strong>（約 ${mrtInfo.mrtRideMin} 分）</div>
+            </div>
+          </div>`;
+        });
+        resEl.innerHTML = notes.join("") + cards.join("");
+        return;
+      }
+
+      // 出發視窗模式：取即時基隆公車配八堵台鐵，並固定附上 Top 3 視角
+      let rawBusCandidates = (cachedKlData || []).filter(item => item.stopName.includes("十六坑") && item.EstimateTime !== undefined && item.EstimateTime >= 0)
+        .map(item => ({ ...item, waitMin: Math.round(item.EstimateTime / 60) }))
+        .filter(item => item.waitMin <= timeWindow);
+      if (rawBusCandidates.length === 0) {
+        rawBusCandidates = [
+          { route: "R86", subRoute: "", waitMin: 5, isFallback: true },
+          { route: "601", subRoute: "", waitMin: 15, isFallback: true },
+          { route: "1062", subRoute: "", waitMin: 25, isFallback: true }
+        ];
+      }
+
+      const evaluated = rawBusCandidates.map(bus => {
         const rule = BUS_XFER_RULE[bus.route] || { isDirect: false, dropStop: "八堵火車站", busRideMin: 13, walkToRailMin: 3 };
         const isViaDistrictOffice = (bus.subRoute || "").includes("區公所");
         const rideMin = rule.busRideMin + (isViaDistrictOffice ? 10 : 0);
         const walkMin = Math.ceil(rule.walkToRailMin * walkRatio);
         const departMin = nowTotalMin + bus.waitMin;
-        let matchedTrain = null, finalArrMin = 0;
-        if (rule.isDirect) finalArrMin = departMin + rideMin + walkMin + railBuffer + mrtInfo.mrtRideMin;
-        else {
+        let matchedTrain = null, finalArrMin = 0, railArrMin = 0;
+        if (rule.isDirect) {
+          finalArrMin = departMin + rideMin + walkMin + mrtWaitMin + mrtInfo.mrtRideMin;
+        } else {
           const arriveBaduMin = departMin + rideMin + walkMin + busBuffer;
           matchedTrain = allTrains.find(t => t.depMin >= arriveBaduMin) || null;
-          finalArrMin = (matchedTrain ? matchedTrain.depMin : arriveBaduMin + 10) + mrtInfo.railRideMin + railBuffer + mrtInfo.mrtRideMin;
+          const railDep = matchedTrain ? matchedTrain.depMin : arriveBaduMin + 10;
+          railArrMin = railDep + mrtInfo.railRideMin;
+          finalArrMin = railArrMin + railToDestMin;
         }
-        return { ...bus, rule, isViaDistrictOffice, rideMin, walkMin, departMin, matchedTrain, finalArrMin };
-      });
-
-      if (isNightReturnC) evaluated.sort((a, b) => (RETURN_EXPRESS_ROUTES.indexOf(a.route) !== -1 ? -1 : 1) - (RETURN_EXPRESS_ROUTES.indexOf(b.route) !== -1 ? -1 : 1) || a.finalArrMin - b.finalArrMin);
-      else if (planMode === "arrive" && targetArrMin !== null) evaluated.sort((a, b) => (a.finalArrMin <= targetArrMin ? 0 : 1) - (b.finalArrMin <= targetArrMin ? 0 : 1) || (a.finalArrMin <= targetArrMin ? b.finalArrMin - a.finalArrMin : a.finalArrMin - b.finalArrMin));
-      else evaluated.sort((a, b) => a.finalArrMin - b.finalArrMin);
+        return { ...bus, rule, isViaDistrictOffice, rideMin, walkMin, departMin, matchedTrain, railArrMin, finalArrMin };
+      }).sort((a, b) => a.finalArrMin - b.finalArrMin);
 
       const top3 = evaluated.slice(0, 3);
       const badgeColors = ["#166534", "#1e40af", "#6b21a8"], bgColors = ["#f0fdf4", "#eff6ff", "#faf5ff"], bdColors = ["#bbf7d0", "#bfdbfe", "#e9d5ff"];
-      const titles = planMode === "arrive" ? ["方案一（最接近目標／最晚出發）", "方案二（稍早備選）", "方案三（更早備選）"] : ["方案一（最快抵達）", "方案二（次快備選）", "方案三（寬鬆備選）"];
+      const titles = ["方案一（最快抵達）", "方案二（次快備選）", "方案三（寬鬆備選）"];
 
       resEl.innerHTML = (traWarnMsg ? `<div class="err-msg" style="font-size:12px;">⚠️ ${traWarnMsg}</div>` : "") + top3.map((plan, i) => {
         const subTag = plan.isViaDistrictOffice ? ` <span class="subroute-tag">經暖暖區公所（+10分）</span>` : "";
-        const depText = plan.matchedTrain ? (plan.matchedTrain.DepartureTime || plan.matchedTrain.ScheduledDepartureTime || "").slice(0, 5) : "";
-        const xferArrText = plan.matchedTrain ? addMinutesToHHMM(plan.matchedTrain.depMin, mrtInfo.railRideMin) : "";
-        const xferShort = mrtInfo.xferStation.split("（")[0];
+        const delayTag = (plan.matchedTrain && plan.matchedTrain.delayMin > 0) ? ` <span style="color:#dc2626;">(誤點+${plan.matchedTrain.delayMin}分)</span>` : "";
         const step2Html = plan.rule.isDirect
           ? `<div>② <strong>國道直達：</strong>一車直達免轉台鐵（約 ${plan.rideMin} 分）</div>`
           : (plan.matchedTrain
-            ? `<div>② <strong>台鐵：</strong><strong>${depText}</strong> 八堵開（${plan.matchedTrain.depMin - nowTotalMin} 分後）<strong>${plan.matchedTrain.TrainTypeName?.Zh_tw || ""} ${plan.matchedTrain.TrainNo || ""} 次</strong> → <strong>${xferArrText}</strong> 抵達 <strong>${mrtInfo.xferStation}</strong>（TPASS）</div>`
-            : `<div>② <strong>台鐵：</strong>預估銜接八堵站區間車 → <strong>${xferShort}</strong> 下車（候車約 10 分）</div>`);
-        const step3Html = `<div>③ <strong>捷運：</strong>${plan.rule.isDirect ? "" : `<strong>${mrtInfo.xferStation}</strong> 轉乘 `}<strong>${mrtInfo.mrtName}</strong>（約 ${mrtInfo.mrtRideMin} 分）</div>`;
-        let statusNote = `預估 <strong>${addMinutesToHHMM(plan.finalArrMin, 0)}</strong> 抵達「${dest}」`;
-        if (targetArrMin !== null) {
-          const diff = targetArrMin - plan.finalArrMin;
-          statusNote += diff >= 0 ? ` <span style="color:#166534; font-weight:700;">（提早 ${diff} 分 ✅）</span>` : ` <span style="color:#dc2626; font-weight:700;">（可能晚 ${Math.abs(diff)} 分 ⚠️）</span>`;
-        }
-        const dropNote = plan.rule.dropStop === "八堵國小" ? `至 <strong>八堵國小</strong> 下車，步行約 <strong>${plan.walkMin} 分</strong>至八堵火車站` : `至 <strong>${plan.rule.dropStop}</strong> 下車，步行約 <strong>${plan.walkMin} 分</strong>`;
-        return `<div class="transit-item" style="flex-direction:column; align-items:flex-start; gap:6px; background:${bgColors[i]}; border-color:${bdColors[i]};"><div style="font-size:14px; font-weight:700; color:${badgeColors[i]};">${titles[i]}｜${statusNote}</div><div style="font-size:13px; color:#1e293b; line-height:1.6;"><div>① <strong>${plan.waitMin} 分鐘後</strong> <strong>${plan.route}</strong>${plan.isFallback ? "（預估）" : "（即時）"}${subTag} → ${dropNote}</div>${step2Html}${step3Html}</div></div>`;
+            ? `<div>② <strong>台鐵：</strong><strong>${addMinutesToHHMM(plan.matchedTrain.depMin, 0)}</strong> 八堵開（${plan.matchedTrain.depMin - nowTotalMin} 分後）<strong>${plan.matchedTrain.TrainTypeName?.Zh_tw || ""} ${plan.matchedTrain.TrainNo || ""} 次</strong>${delayTag} → <strong>${addMinutesToHHMM(plan.railArrMin, 0)}</strong> 抵達 <strong>${xferKey}</strong>（TPASS）</div>`
+            : `<div>② <strong>台鐵：</strong>預估銜接八堵站區間車 → <strong>${xferKey}</strong> 下車（候車約 10 分）</div>`);
+        const step3Html = `<div>③ <strong>捷運：</strong>${plan.rule.isDirect ? `步行約 ${plan.walkMin} 分＋${peakLabel}等車 ${mrtWaitMin} 分 → ` : `${xferKey} 步行約 ${xferWalkMin} 分＋${peakLabel}等車 ${mrtWaitMin} 分 → `}<strong>${mrtInfo.mrtName}</strong>（約 ${mrtInfo.mrtRideMin} 分）</div>`;
+        return `<div class="transit-item" style="flex-direction:column; align-items:flex-start; gap:6px; background:${bgColors[i]}; border-color:${bdColors[i]};"><div style="font-size:14px; font-weight:700; color:${badgeColors[i]};">${titles[i]}｜預估 <strong>${addMinutesToHHMM(plan.finalArrMin, 0)}</strong> 抵達「${dest}」</div><div style="font-size:13px; color:#1e293b; line-height:1.6;"><div>① <strong>${plan.waitMin} 分鐘後</strong> <strong>${plan.route}</strong>${plan.isFallback ? "（預估）" : "（即時）"}${subTag} → 至 <strong>${plan.rule.dropStop}</strong> 下車，步行約 <strong>${plan.walkMin} 分</strong></div>${step2Html}${step3Html}</div></div>`;
       }).join("");
     });
 
@@ -791,7 +970,7 @@
     }
     async function loadTraBoard() {
       const container = document.getElementById("traList"); container.innerHTML = `<div class="muted-msg">讀取台鐵中...</div>`;
-      try { cachedTraData = await fetchTraTimetable(document.getElementById("traStationSelect").value); renderTraList(); updateTimestamp(); } catch (e) { container.innerHTML = `<div class="err-msg">${e.message}</div>`; }
+      try { cachedTraData = await fetchTraTimetable(document.getElementById("traStationSelect").value, traDir); renderTraList(); updateTimestamp(); } catch (e) { container.innerHTML = `<div class="err-msg">${e.message}</div>`; }
     }
 
     function renderTpList() {
@@ -819,3 +998,4 @@
   </script>
 </body>
 </html>
+ 
