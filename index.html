@@ -3,435 +3,666 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>我的即時通勤看板</title>
+  <title>通勤轉乘助手</title>
   <style>
-    :root {
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --primary: #1a73e8;
-      --primary-dark: #1557b0;
-      --text: #1f2937;
-      --muted: #6b7280;
-      --border: #e5e7eb;
-      --danger: #d93025;
-      --danger-bg: #fce8e6;
-      --ok: #188038;
-      --ok-bg: #e6f4ea;
-    }
-    * { box-sizing: border-box; }
     body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 16px;
+      font-family: system-ui, -apple-system, "Noto Sans TC", sans-serif;
+      max-width: 520px;
+      margin: 20px auto;
+      padding: 0 14px 40px;
+      background: #f8fafc;
+      color: #1e293b;
     }
-    .container {
-      max-width: 640px;
-      margin: 0 auto;
-    }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-    h1 {
-      font-size: 20px;
-      margin: 0;
-    }
-    .refresh-btn {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .fav-section {
-      background: var(--card);
+    .card {
+      background: #fff;
+      padding: 18px;
       border-radius: 12px;
-      padding: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
       margin-bottom: 14px;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
-    .fav-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 14px;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-    .fav-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .fav-btn {
-      border: 1px solid var(--border);
-      background: #f9fafb;
-      color: var(--text);
-      border-radius: 999px;
-      padding: 8px 14px;
-      font-size: 14px;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .fav-btn.active {
-      background: var(--primary);
+    h2, h3 { margin-top: 0; }
+    button {
+      background: #2563eb;
       color: #fff;
-      border-color: var(--primary);
+      border: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    button.secondary { background: #64748b; }
+    button.danger { background: #ef4444; padding: 6px 10px; font-size: 13px; }
+    button.tab-btn {
+      flex: 1;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 600;
+      padding: 8px 10px;
+    }
+    button.tab-btn.active {
+      background: #2563eb;
+      color: #fff;
+    }
+    button.dir-btn {
+      flex: 1;
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      padding: 6px 10px;
+      font-size: 13px;
       font-weight: 600;
     }
-    .add-toggle {
-      background: none;
-      border: none;
-      color: var(--primary);
-      font-size: 13px;
-      cursor: pointer;
-      padding: 0;
-    }
-    .add-form {
-      display: none;
-      margin-top: 12px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-      gap: 8px;
-      flex-direction: column;
-    }
-    .add-form.open { display: flex; }
-    .add-form input, .add-form select {
-      padding: 8px 10px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
+    button.dir-btn.active.out { background: #dbeafe; color: #1d4ed8; border-color: #93c5fd; }
+    button.dir-btn.active.in  { background: #ffedd5; color: #c2410c; border-color: #fdba74; }
+    label { display: block; margin-top: 12px; font-weight: 600; font-size: 14px; }
+    input, select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      box-sizing: border-box;
       font-size: 14px;
+      background: #fff;
     }
-    .add-form-actions {
-      display: flex;
-      gap: 8px;
-    }
-    .btn-primary {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .btn-danger-outline {
-      background: transparent;
-      color: var(--danger);
-      border: 1px solid var(--danger);
-      border-radius: 8px;
-      padding: 6px 10px;
-      font-size: 12px;
-      cursor: pointer;
-      margin-left: 8px;
-    }
-    .status-bar {
+    #status, #placeStatus { font-size: 13px; color: #059669; margin-top: 8px; }
+    .hidden { display: none; }
+    .row { display: flex; gap: 8px; margin-top: 8px; }
+    .row input, .row select { margin-top: 0; }
+    .place-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 13px;
-      color: var(--muted);
+      padding: 10px;
+      background: #f1f5f9;
+      border-radius: 8px;
+      margin-top: 8px;
+    }
+    .place-info { display: flex; flex-direction: column; }
+    .place-name { font-weight: 600; font-size: 14px; }
+    .place-detail { font-size: 12px; color: #64748b; margin-top: 2px; }
+
+    /* 即時看板樣式 */
+    .live-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
       margin-bottom: 10px;
     }
-    .board {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .stop-card {
-      background: var(--card);
-      border-radius: 10px;
-      padding: 12px 14px;
+    .live-meta { font-size: 12px; color: #64748b; margin-top: 6px; }
+    .transit-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+    .transit-item {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-    }
-    .stop-info {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-    .stop-name {
-      font-size: 16px;
-      font-weight: 600;
-    }
-    .stop-dir {
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .badge {
-      padding: 6px 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
       border-radius: 8px;
-      font-size: 14px;
-      font-weight: 600;
+    }
+    .transit-left { display: flex; flex-direction: column; gap: 2px; }
+    .route-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .route-badge {
+      background: #1e293b;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .dir-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .dir-out { background: #dbeafe; color: #1d4ed8; }
+    .dir-in  { background: #ffedd5; color: #c2410c; }
+    .tpass-tag { background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; }
+    .stop-title { font-size: 14px; font-weight: 600; }
+    .eta-badge {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      color: #475569;
       white-space: nowrap;
-      background: #f3f4f6;
-      color: var(--muted);
     }
-    .badge.arriving {
-      background: var(--danger-bg);
-      color: var(--danger);
-    }
-    .badge.soon {
-      background: var(--ok-bg);
-      color: var(--ok);
-    }
-    .empty, .error {
-      background: var(--card);
-      border-radius: 10px;
-      padding: 20px;
-      text-align: center;
-      color: var(--muted);
-    }
-    .error { color: var(--danger); }
+    .eta-arriving { background: #fee2e2; color: #b91c1c; }
+    .eta-soon { background: #dcfce7; color: #15803d; }
+    .muted-msg { font-size: 13px; color: #64748b; text-align: center; padding: 14px 0; }
+    .err-msg { font-size: 13px; color: #dc2626; padding: 10px; background: #fef2f2; border-radius: 8px; }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>我的即時通勤看板</h1>
-      <button class="refresh-btn" id="refreshBtn">重新整理</button>
-    </header>
 
-    <section class="fav-section">
-      <div class="fav-header">
-        <span>我的喜好點</span>
-        <button class="add-toggle" id="toggleAddBtn">＋ 新增喜好點</button>
-      </div>
-      <div class="fav-list" id="favList"></div>
-
-      <form class="add-form" id="addForm">
-        <input type="text" id="favName" placeholder="名稱（例：基隆 101 公車）" required />
-        <select id="favType">
-          <option value="bus">市區公車</option>
-          <option value="custom">自訂 TDX API 路徑</option>
-        </select>
-        <select id="busCity">
-          <option value="Keelung">基隆市</option>
-          <option value="Taipei">台北市</option>
-          <option value="NewTaipei">新北市</option>
-        </select>
-        <input type="text" id="busRoute" placeholder="公車路線編號（例：101、601、307）" />
-        <input type="text" id="customPath" placeholder="例：/v2/Bus/EstimatedTimeOfArrival/City/Keelung/101?$top=10&$format=JSON" style="display:none;" />
-        <div class="add-form-actions">
-          <button type="submit" class="btn-primary">儲存並加入</button>
-          <button type="button" class="refresh-btn" id="cancelAddBtn">取消</button>
-        </div>
-      </form>
-    </section>
-
-    <div class="status-bar">
-      <span id="currentTitle">尚未選擇</span>
-      <div>
-        <span id="updateTime">更新中...</span>
-        <button class="btn-danger-outline" id="deleteFavBtn" style="display:none;">刪除此喜好點</button>
-      </div>
+  <!-- 1. Google 登入卡片 -->
+  <div class="card">
+    <h2>🚆 通勤轉乘助手</h2>
+    <div id="loggedOutView">
+      <p>登入 Google 帳號，跨裝置同步你的步行速度、轉乘緩衝與常用地點。</p>
+      <button id="loginBtn">使用 Google 帳號登入</button>
     </div>
 
-    <div id="board" class="board">
-      <div class="empty">讀取即時資料中...</div>
+    <div id="loggedInView" class="hidden">
+      <p>歡迎，<strong id="userName"></strong></p>
+      <button id="logoutBtn" class="secondary">登出</button>
     </div>
   </div>
 
+  <!-- 2. 即時動態看板（家 ↔ 公司、基隆7線公車、台鐵月票車次、雙北不限） -->
+  <div class="card">
+    <div class="live-header">
+      <h3 style="margin:0;">🚌 即時動態看板</h3>
+      <button id="refreshLiveBtn" style="padding:6px 10px; font-size:13px;">立即更新</button>
+    </div>
+
+    <!-- 模式切換頁籤 -->
+    <div class="row" style="margin-bottom:10px;">
+      <button class="tab-btn active" data-tab="keelung">基隆 7 線公車</button>
+      <button class="tab-btn" data-tab="tra">台鐵 (月票)</button>
+      <button class="tab-btn" data-tab="taipei">雙北捷運/公車</button>
+    </div>
+
+    <!-- 基隆 7 線公車區塊 -->
+    <div id="panel-keelung">
+      <div class="row">
+        <input type="text" id="klStopFilter" value="十六坑" placeholder="篩選站名（留空顯示全部）" style="flex:1.5;" />
+        <button id="applyKlFilterBtn" class="secondary" style="padding:6px 12px;">篩選</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="dir-btn active out" data-dir="0">去程 (0)</button>
+        <button class="dir-btn in" data-dir="1">返程 (1)</button>
+      </div>
+      <div class="live-meta">固定路線：601 / 606 / R86 / R86A / 1061 / 1062 / 1088</div>
+      <div id="klList" class="transit-list"><div class="muted-msg">載入基隆公車即時資料中...</div></div>
+    </div>
+
+    <!-- 台鐵 TPASS 月票車次區塊 -->
+    <div id="panel-tra" class="hidden">
+      <div class="row">
+        <select id="traStationSelect">
+          <option value="0920">八堵站 (0920)</option>
+          <option value="0930">暖暖站 (0930)</option>
+          <option value="0980">南港站 (0980)</option>
+          <option value="1000">臺北站 (1000)</option>
+          <option value="0900">基隆站 (0900)</option>
+        </select>
+        <button id="loadTraBtn" style="white-space:nowrap;">查詢</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="dir-btn active out" data-tra-dir="1">北上 / 逆行 (1)</button>
+        <button class="dir-btn in" data-tra-dir="0">南下 / 順行 (0)</button>
+      </div>
+      <div class="live-meta">已自動排除普悠瑪、太魯閣、EMU3000 新自強等非月票車種。</div>
+      <div id="traList" class="transit-list"><div class="muted-msg">請點選「查詢」讀取台鐵即時看板</div></div>
+    </div>
+
+    <!-- 雙北捷運 / 公車（不限路線）區塊 -->
+    <div id="panel-taipei" class="hidden">
+      <div class="row">
+        <select id="tpCitySelect" style="flex:1;">
+          <option value="Taipei">台北市公車</option>
+          <option value="NewTaipei">新北市公車</option>
+        </select>
+        <input type="text" id="tpRouteInput" value="307" placeholder="輸入任一路線（如 307、265、藍15）" style="flex:1.4;" />
+        <button id="loadTpBtn" style="white-space:nowrap;">查詢</button>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button class="dir-btn active out" data-tp-dir="0">去程 (0)</button>
+        <button class="dir-btn in" data-tp-dir="1">返程 (1)</button>
+      </div>
+      <div class="live-meta">大台北公車與捷運不限路線，可自由輸入查詢。</div>
+      <div id="tpList" class="transit-list"><div class="muted-msg">輸入路線編號後點選「查詢」</div></div>
+    </div>
+
+    <div id="liveUpdatedAt" class="live-meta" style="text-align:right; margin-top:10px;">尚未更新</div>
+  </div>
+
+  <!-- 3. 常用地點管理（完整保留原本功能） -->
+  <div id="placesCard" class="card hidden">
+    <h3>📍 常用地點</h3>
+    <div class="row">
+      <input type="text" id="placeLabel" placeholder="標籤（如：家、公司）" style="flex: 1;" />
+      <input type="text" id="placeStation" placeholder="站名（如：暖暖、中原）" style="flex: 1.5;" />
+    </div>
+    <button id="addPlaceBtn" style="margin-top: 10px; width: 100%;">＋ 新增常用地點</button>
+    <div id="placesList"></div>
+    <div id="placeStatus"></div>
+  </div>
+
+  <!-- 4. 個人轉乘參數（完整保留原本功能） -->
+  <div id="settingsCard" class="card hidden">
+    <h3>⚙️ 個人轉乘參數</h3>
+    <label>步行倍率 (1.0 = 正常，1.2 = 輕鬆走)</label>
+    <input type="number" id="walkRatio" step="0.05" min="0.5" max="2.5" />
+
+    <label>站內轉乘緩衝 (分鐘，台鐵 ↔ 捷運)</label>
+    <input type="number" id="railBufferMin" min="0" max="15" />
+
+    <label>站外轉乘緩衝 (分鐘，含過馬路等公車)</label>
+    <input type="number" id="busBufferMin" min="0" max="20" />
+
+    <label>查詢出發視窗 (分鐘內)</label>
+    <input type="number" id="timeWindowMin" min="10" max="120" />
+
+    <br /><br />
+    <button id="saveBtn">儲存到我的 Google 帳號</button>
+    <div id="status"></div>
+  </div>
+
+  <!-- Firebase 模組（完整保留你原本的登入與雲端設定邏輯） -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDvaE_XKscBm9prdg_ezqFIvqYefnBRpnA",
+      authDomain: "vic-individual-transfer-app.firebaseapp.com",
+      projectId: "vic-individual-transfer-app",
+      storageBucket: "vic-individual-transfer-app.firebasestorage.app",
+      messagingSenderId: "910700864606",
+      appId: "1:910700864606:web:f4310e6dcaf9a8edef40cf"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    const provider = new GoogleAuthProvider();
+
+    const defaultSettings = {
+      walkRatio: 1.1,
+      railBufferMin: 3,
+      busBufferMin: 5,
+      timeWindowMin: 30,
+      savedPlaces: []
+    };
+
+    let savedPlaces = [];
+
+    const loggedOutView = document.getElementById("loggedOutView");
+    const loggedInView = document.getElementById("loggedInView");
+    const placesCard = document.getElementById("placesCard");
+    const settingsCard = document.getElementById("settingsCard");
+    const userName = document.getElementById("userName");
+    const status = document.getElementById("status");
+    const placeStatus = document.getElementById("placeStatus");
+    const placesList = document.getElementById("placesList");
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        alert("登入失敗：" + err.message);
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => signOut(auth));
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        loggedOutView.classList.add("hidden");
+        loggedInView.classList.remove("hidden");
+        placesCard.classList.remove("hidden");
+        settingsCard.classList.remove("hidden");
+        userName.textContent = user.displayName || user.email;
+        await loadSettings(user.uid);
+      } else {
+        loggedOutView.classList.remove("hidden");
+        loggedInView.classList.add("hidden");
+        placesCard.classList.add("hidden");
+        settingsCard.classList.add("hidden");
+      }
+    });
+
+    async function loadSettings(uid) {
+      status.textContent = "讀取中...";
+      const docRef = doc(db, "users", uid);
+      const snap = await getDoc(docRef);
+      const data = snap.exists() ? snap.data() : defaultSettings;
+
+      document.getElementById("walkRatio").value = data.walkRatio ?? defaultSettings.walkRatio;
+      document.getElementById("railBufferMin").value = data.railBufferMin ?? defaultSettings.railBufferMin;
+      document.getElementById("busBufferMin").value = data.busBufferMin ?? defaultSettings.busBufferMin;
+      document.getElementById("timeWindowMin").value = data.timeWindowMin ?? defaultSettings.timeWindowMin;
+      savedPlaces = Array.isArray(data.savedPlaces) ? data.savedPlaces : [];
+      renderPlaces();
+      status.textContent = snap.exists() ? "已載入雲端設定" : "尚未儲存過，顯示預設值";
+    }
+
+    function renderPlaces() {
+      placesList.innerHTML = "";
+      if (savedPlaces.length === 0) {
+        placesList.innerHTML = `<p style="font-size:13px; color:#94a3b8; margin-top:12px;">尚未新增常用地點</p>`;
+        return;
+      }
+      savedPlaces.forEach((p, index) => {
+        const item = document.createElement("div");
+        item.className = "place-item";
+        item.innerHTML = `
+          <div class="place-info">
+            <span class="place-name">${p.label}</span>
+            <span class="place-detail">${p.station}</span>
+          </div>
+          <button class="danger" data-index="${index}">刪除</button>
+        `;
+        item.querySelector("button").addEventListener("click", async () => {
+          savedPlaces.splice(index, 1);
+          renderPlaces();
+          await syncPlaces();
+        });
+        placesList.appendChild(item);
+      });
+    }
+
+    async function syncPlaces() {
+      const user = auth.currentUser;
+      if (!user) return;
+      placeStatus.textContent = "同步中...";
+      try {
+        await setDoc(doc(db, "users", user.uid), {
+          savedPlaces,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+        placeStatus.textContent = "✅ 常用地點已同步";
+        setTimeout(() => { placeStatus.textContent = ""; }, 2000);
+      } catch (err) {
+        placeStatus.textContent = "同步失敗：" + err.message;
+      }
+    }
+
+    document.getElementById("addPlaceBtn").addEventListener("click", async () => {
+      const labelEl = document.getElementById("placeLabel");
+      const stationEl = document.getElementById("placeStation");
+      const label = labelEl.value.trim();
+      const station = stationEl.value.trim();
+      if (!label || !station) {
+        alert("請填寫標籤和站名（例如：家 / 暖暖站）");
+        return;
+      }
+      savedPlaces.push({ label, station });
+      labelEl.value = "";
+      stationEl.value = "";
+      renderPlaces();
+      await syncPlaces();
+    });
+
+    document.getElementById("saveBtn").addEventListener("click", async () => {
+      const user = auth.currentUser;
+      if (!user) return;
+      status.textContent = "儲存中...";
+      const payload = {
+        walkRatio: parseFloat(document.getElementById("walkRatio").value),
+        railBufferMin: parseInt(document.getElementById("railBufferMin").value, 10),
+        busBufferMin: parseInt(document.getElementById("busBufferMin").value, 10),
+        timeWindowMin: parseInt(document.getElementById("timeWindowMin").value, 10),
+        savedPlaces,
+        updatedAt: new Date().toISOString()
+      };
+      try {
+        await setDoc(doc(db, "users", user.uid), payload, { merge: true });
+        status.textContent = "✅ 已同步儲存至你的 Google 帳號！";
+      } catch (err) {
+        status.textContent = "儲存失敗：" + err.message;
+      }
+    });
+  </script>
+
+  <!-- TDX 即時動態模組 -->
   <script>
     const PROXY_URL = "https://tdx-proxy.viclin112.workers.dev";
-    const STORAGE_KEY = "yojun_transit_favorites_v1";
-
-    // 預設喜好點（之後可在畫面上自由新增或刪除，會保存在瀏覽器裡）
-    const DEFAULT_FAVORITES = [
-      {
-        id: "kl-101",
-        name: "基隆 101 公車",
-        type: "bus",
-        path: "/v2/Bus/EstimatedTimeOfArrival/City/Keelung/101?$top=15&$format=JSON"
-      },
-      {
-        id: "kl-601",
-        name: "基隆 601 公車",
-        type: "bus",
-        path: "/v2/Bus/EstimatedTimeOfArrival/City/Keelung/601?$top=15&$format=JSON"
-      },
-      {
-        id: "ntpc-307",
-        name: "雙北 307 公車",
-        type: "bus",
-        path: "/v2/Bus/EstimatedTimeOfArrival/City/NewTaipei/307?$top=15&$format=JSON"
-      }
+    const MY_KEELUNG_ROUTES = [
+      { route: "601",  type: "City/Keelung" },
+      { route: "606",  type: "City/Keelung" },
+      { route: "R86",  type: "City/Keelung" },
+      { route: "R86A", type: "City/Keelung" },
+      { route: "1061", type: "InterCity" },
+      { route: "1062", type: "InterCity" },
+      { route: "1088", type: "InterCity" },
     ];
 
-    function loadFavorites() {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch (e) {}
-      return [...DEFAULT_FAVORITES];
+    let activeTab = "keelung";
+    let klDir = 0;
+    let traDir = 1;
+    let tpDir = 0;
+
+    let cachedKlData = [];
+    let cachedTraData = [];
+    let cachedTpData = [];
+
+    function updateTimestamp() {
+      const now = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+      document.getElementById("liveUpdatedAt").textContent = `最後更新：${now}`;
     }
 
-    function saveFavorites(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    }
-
-    let favorites = loadFavorites();
-    let activeId = favorites[0]?.id || null;
-
-    const favListEl = document.getElementById("favList");
-    const boardEl = document.getElementById("board");
-    const currentTitleEl = document.getElementById("currentTitle");
-    const updateTimeEl = document.getElementById("updateTime");
-    const deleteFavBtn = document.getElementById("deleteFavBtn");
-
-    function renderFavorites() {
-      favListEl.innerHTML = "";
-      favorites.forEach(fav => {
-        const btn = document.createElement("button");
-        btn.className = "fav-btn" + (fav.id === activeId ? " active" : "");
-        btn.textContent = fav.name;
-        btn.onclick = () => {
-          activeId = fav.id;
-          renderFavorites();
-          fetchCurrent();
-        };
-        favListEl.appendChild(btn);
-      });
-      deleteFavBtn.style.display = favorites.length > 1 && activeId ? "inline-block" : "none";
-    }
-
-    function formatBusStatus(item) {
+    function formatBusEta(item) {
       if (item.EstimateTime !== undefined) {
         const mins = Math.floor(item.EstimateTime / 60);
-        if (mins <= 1) return { text: "即將進站", cls: "arriving" };
-        if (mins <= 5) return { text: `約 ${mins} 分鐘`, cls: "soon" };
-        return { text: `約 ${mins} 分鐘`, cls: "" };
+        if (mins <= 1) return { text: "即將進站", cls: "eta-arriving" };
+        if (mins <= 5) return { text: `約 ${mins} 分`, cls: "eta-soon" };
+        return { text: `約 ${mins} 分`, cls: "" };
       }
-      const statusMap = {
-        1: "尚未發車",
-        2: "交管不停靠",
-        3: "末班車已過",
-        4: "今日未營運"
-      };
-      return { text: statusMap[item.StopStatus] || "暫無動態", cls: "" };
+      const map = { 1: "尚未發車", 2: "交管不停靠", 3: "末班已過", 4: "今日未營運" };
+      return { text: map[item.StopStatus] || "暫無動態", cls: "" };
     }
 
-    async function fetchCurrent() {
-      const current = favorites.find(f => f.id === activeId);
-      if (!current) {
-        boardEl.innerHTML = `<div class="empty">請先新增或選擇一個喜好點</div>`;
+    function renderKlList() {
+      const container = document.getElementById("klList");
+      const keyword = document.getElementById("klStopFilter").value.trim();
+      const filtered = cachedKlData.filter(item =>
+        item.direction === klDir && (!keyword || item.stopName.includes(keyword))
+      );
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="muted-msg">目前「${klDir === 0 ? "去程" : "返程"}」查無符合「${keyword || "全部"}」的班次</div>`;
         return;
       }
 
-      currentTitleEl.textContent = `目前顯示：${current.name}`;
-      boardEl.innerHTML = `<div class="empty">讀取中...</div>`;
-
-      try {
-        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(current.path)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-
-        const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
-        updateTimeEl.textContent = `更新時間 ${nowStr}`;
-
-        if (!Array.isArray(data) || data.length === 0) {
-          boardEl.innerHTML = `<div class="empty">目前沒有查到即時資料</div>`;
-          return;
-        }
-
-        boardEl.innerHTML = data.map(item => {
-          const stopName = item.StopName?.Zh_tw || item.StationName?.Zh_tw || "未知站牌";
-          const dirText = item.Direction === 0 ? "去程" : item.Direction === 1 ? "返程" : "";
-          const badge = formatBusStatus(item);
-          return `
-            <div class="stop-card">
-              <div class="stop-info">
-                <div class="stop-name">${stopName}</div>
-                ${dirText ? `<div class="stop-dir">${dirText}</div>` : ""}
+      container.innerHTML = filtered.slice(0, 30).map(item => {
+        const eta = formatBusEta(item);
+        const dirLabel = item.direction === 0 ? "去程" : "返程";
+        const dirCls = item.direction === 0 ? "dir-out" : "dir-in";
+        return `
+          <div class="transit-item">
+            <div class="transit-left">
+              <div class="route-row">
+                <span class="route-badge">${item.route}</span>
+                <span class="dir-tag ${dirCls}">${dirLabel}</span>
               </div>
-              <div class="badge ${badge.cls}">${badge.text}</div>
+              <div class="stop-title">${item.stopName}</div>
             </div>
-          `;
-        }).join("");
+            <div class="eta-badge ${eta.cls}">${eta.text}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadKeelungBuses() {
+      const container = document.getElementById("klList");
+      container.innerHTML = `<div class="muted-msg">讀取基隆 7 線公車即時資料中...</div>`;
+      try {
+        const results = await Promise.all(
+          MY_KEELUNG_ROUTES.map(async ({ route, type }) => {
+            const path = `/v2/Bus/EstimatedTimeOfArrival/${type}/${route}?$format=JSON`;
+            const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+            if (!res.ok) return [];
+            const data = await res.json();
+            if (!Array.isArray(data)) return [];
+            return data.map(item => ({
+              route,
+              stopName: item.StopName?.Zh_tw || "未知站牌",
+              direction: item.Direction,
+              EstimateTime: item.EstimateTime,
+              StopStatus: item.StopStatus
+            }));
+          })
+        );
+        cachedKlData = results.flat();
+        renderKlList();
+        updateTimestamp();
       } catch (err) {
-        updateTimeEl.textContent = "更新失敗";
-        boardEl.innerHTML = `<div class="error">即時資料讀取失敗：${err.message}</div>`;
+        container.innerHTML = `<div class="err-msg">基隆公車讀取失敗：${err.message}</div>`;
       }
     }
 
-    // 新增喜好點表單控制
-    const toggleAddBtn = document.getElementById("toggleAddBtn");
-    const cancelAddBtn = document.getElementById("cancelAddBtn");
-    const addForm = document.getElementById("addForm");
-    const favTypeEl = document.getElementById("favType");
-    const busCityEl = document.getElementById("busCity");
-    const busRouteEl = document.getElementById("busRoute");
-    const customPathEl = document.getElementById("customPath");
+    function isTpassAllowed(train) {
+      const typeName = train.TrainTypeName?.Zh_tw || "";
+      const excluded = ["普悠瑪", "太魯閣", "新自強", "3000", "觀光", "團體", "專列"];
+      return !excluded.some(k => typeName.includes(k));
+    }
 
-    toggleAddBtn.onclick = () => addForm.classList.toggle("open");
-    cancelAddBtn.onclick = () => addForm.classList.remove("open");
+    function renderTraList() {
+      const container = document.getElementById("traList");
+      const filtered = cachedTraData.filter(t => t.Direction === traDir && isTpassAllowed(t));
 
-    favTypeEl.onchange = () => {
-      const isBus = favTypeEl.value === "bus";
-      busCityEl.style.display = isBus ? "block" : "none";
-      busRouteEl.style.display = isBus ? "block" : "none";
-      customPathEl.style.display = isBus ? "none" : "block";
-    };
-
-    addForm.onsubmit = (e) => {
-      e.preventDefault();
-      const name = document.getElementById("favName").value.trim();
-      let path = "";
-
-      if (favTypeEl.value === "bus") {
-        const city = busCityEl.value;
-        const route = busRouteEl.value.trim();
-        if (!route) return alert("請輸入公車路線編號");
-        path = `/v2/Bus/EstimatedTimeOfArrival/City/${city}/${encodeURIComponent(route)}?$top=15&$format=JSON`;
-      } else {
-        path = customPathEl.value.trim();
-        if (!path.startsWith("/")) return alert("自訂路徑請以 / 開頭");
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="muted-msg">目前此方向無可搭乘的 TPASS 月票車次</div>`;
+        return;
       }
 
-      const newFav = {
-        id: "fav-" + Date.now(),
-        name,
-        type: favTypeEl.value,
-        path
-      };
+      container.innerHTML = filtered.slice(0, 15).map(t => {
+        const typeName = t.TrainTypeName?.Zh_tw || "列車";
+        const dest = t.EndingStationName?.Zh_tw || "";
+        const time = t.ScheduledDepartureTime?.slice(0, 5) || "";
+        const delay = t.DelayTime > 0 ? `晚 ${t.DelayTime} 分` : "準點";
+        const delayCls = t.DelayTime > 0 ? "eta-arriving" : "eta-soon";
+        const dirLabel = t.Direction === 0 ? "順行/南下" : "逆行/北上";
+        const dirCls = t.Direction === 0 ? "dir-in" : "dir-out";
+        return `
+          <div class="transit-item">
+            <div class="transit-left">
+              <div class="route-row">
+                <span class="route-badge">${typeName} ${t.TrainNo || ""}</span>
+                <span class="dir-tag ${dirCls}">${dirLabel}</span>
+                <span class="tpass-tag">TPASS</span>
+              </div>
+              <div class="stop-title">${time} 開車 · 往 ${dest}</div>
+            </div>
+            <div class="eta-badge ${delayCls}">${delay}</div>
+          </div>
+        `;
+      }).join("");
+    }
 
-      favorites.push(newFav);
-      saveFavorites(favorites);
-      activeId = newFav.id;
-      addForm.reset();
-      addForm.classList.remove("open");
-      favTypeEl.onchange();
-      renderFavorites();
-      fetchCurrent();
-    };
+    async function loadTraBoard() {
+      const stationId = document.getElementById("traStationSelect").value;
+      const container = document.getElementById("traList");
+      container.innerHTML = `<div class="muted-msg">讀取台鐵即時看板中...</div>`;
+      try {
+        const path = `/v3/Rail/TRA/StationLiveBoard/Station/${stationId}?$format=JSON`;
+        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        cachedTraData = Array.isArray(json) ? json : (json.StationLiveBoards || []);
+        renderTraList();
+        updateTimestamp();
+      } catch (err) {
+        container.innerHTML = `<div class="err-msg">台鐵資料讀取失敗：${err.message}</div>`;
+      }
+    }
 
-    deleteFavBtn.onclick = () => {
-      const current = favorites.find(f => f.id === activeId);
-      if (!current) return;
-      if (!confirm(`確定要刪除「${current.name}」嗎？`)) return;
-      favorites = favorites.filter(f => f.id !== activeId);
-      saveFavorites(favorites);
-      activeId = favorites[0]?.id || null;
-      renderFavorites();
-      fetchCurrent();
-    };
+    function renderTpList() {
+      const container = document.getElementById("tpList");
+      const filtered = cachedTpData.filter(item => item.Direction === tpDir);
 
-    document.getElementById("refreshBtn").onclick = fetchCurrent;
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="muted-msg">目前「${tpDir === 0 ? "去程" : "返程"}」無即時資料</div>`;
+        return;
+      }
 
-    // 初始化並每 30 秒自動更新
-    renderFavorites();
-    fetchCurrent();
-    setInterval(fetchCurrent, 30000);
+      container.innerHTML = filtered.slice(0, 25).map(item => {
+        const eta = formatBusEta(item);
+        const dirLabel = item.Direction === 0 ? "去程" : "返程";
+        const dirCls = item.Direction === 0 ? "dir-out" : "dir-in";
+        return `
+          <div class="transit-item">
+            <div class="transit-left">
+              <div class="route-row">
+                <span class="route-badge">${item.RouteName?.Zh_tw || ""}</span>
+                <span class="dir-tag ${dirCls}">${dirLabel}</span>
+              </div>
+              <div class="stop-title">${item.StopName?.Zh_tw || "未知站牌"}</div>
+            </div>
+            <div class="eta-badge ${eta.cls}">${eta.text}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadTaipeiBus() {
+      const city = document.getElementById("tpCitySelect").value;
+      const route = document.getElementById("tpRouteInput").value.trim();
+      const container = document.getElementById("tpList");
+      if (!route) return;
+      container.innerHTML = `<div class="muted-msg">讀取 ${route} 即時資料中...</div>`;
+      try {
+        const path = `/v2/Bus/EstimatedTimeOfArrival/City/${city}/${encodeURIComponent(route)}?$format=JSON`;
+        const res = await fetch(`${PROXY_URL}/?path=${encodeURIComponent(path)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        cachedTpData = Array.isArray(data) ? data : [];
+        renderTpList();
+        updateTimestamp();
+      } catch (err) {
+        container.innerHTML = `<div class="err-msg">雙北公車讀取失敗：${err.message}</div>`;
+      }
+    }
+
+    // 頁籤切換
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-keelung").classList.toggle("hidden", activeTab !== "keelung");
+        document.getElementById("panel-tra").classList.toggle("hidden", activeTab !== "tra");
+        document.getElementById("panel-taipei").classList.toggle("hidden", activeTab !== "taipei");
+      });
+    });
+
+    // 基隆去返程切換
+    document.querySelectorAll("[data-dir]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        klDir = Number(btn.dataset.dir);
+        document.querySelectorAll("[data-dir]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderKlList();
+      });
+    });
+
+    // 台鐵方向切換
+    document.querySelectorAll("[data-tra-dir]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        traDir = Number(btn.dataset.traDir);
+        document.querySelectorAll("[data-tra-dir]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderTraList();
+      });
+    });
+
+    // 雙北去返程切換
+    document.querySelectorAll("[data-tp-dir]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        tpDir = Number(btn.dataset.tpDir);
+        document.querySelectorAll("[data-tp-dir]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderTpList();
+      });
+    });
+
+    document.getElementById("applyKlFilterBtn").addEventListener("click", renderKlList);
+    document.getElementById("loadTraBtn").addEventListener("click", loadTraBoard);
+    document.getElementById("loadTpBtn").addEventListener("click", loadTaipeiBus);
+    document.getElementById("refreshLiveBtn").addEventListener("click", () => {
+      if (activeTab === "keelung") loadKeelungBuses();
+      else if (activeTab === "tra") loadTraBoard();
+      else loadTaipeiBus();
+    });
+
+    // 初次載入基隆 7 線公車
+    loadKeelungBuses();
   </script>
 </body>
 </html>
