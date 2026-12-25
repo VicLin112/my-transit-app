@@ -1271,6 +1271,42 @@
       localStorage.setItem(ROUTE_META_KEY, JSON.stringify(routeMetaCache));
     } catch (e) {}
 
+        // ---- 防呆：避免「最終到達時間倒推」選到已經過去的時間 ----
+    function getSafeDefaultArriveTime() {
+      const d = new Date(Date.now() + 60 * 60 * 1000); // 預設現在 + 1 小時
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+
+    // 1. 切換到「倒推模式」時，若目前設定的時間已過，自動更新為 1 小時後
+    document.querySelectorAll("[data-plan-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.planMode !== "arrive") return;
+        const input = document.getElementById("planArriveTime");
+        if (!input) return;
+        const now = new Date();
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const selMin = hhmmToMin(input.value);
+        if (selMin === null || selMin <= nowMin) {
+          input.value = getSafeDefaultArriveTime();
+        }
+      });
+    });
+
+    // 2. 按下計算按鈕前先攔截檢查：時間已過就直接提醒，不浪費 API
+    document.getElementById("calcPlanBtn").addEventListener("click", (e) => {
+      if (planMode !== "arrive") return;
+      const input = document.getElementById("planArriveTime");
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const selMin = hhmmToMin(input?.value);
+
+      if (selMin === null || selMin <= nowMin) {
+        e.stopImmediatePropagation(); // 攔截，不往下發送 API 請求
+        const resEl = document.getElementById("planResult");
+        resEl.innerHTML = `<div class="err-msg">⚠️ 設定的目標時間（${input?.value || "未填"}）已經過了，請重新選擇晚於現在的時間！</div>`;
+      }
+    }, true);
+
   </script>
 </body>
 </html>
