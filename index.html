@@ -1325,6 +1325,111 @@
       } else if (activeTab === "tra") loadTraBoard();
       else loadTaipeiBus();
     });
+
+        // ---- 最完整防呆：倒推模式智慧預設 ＋ 過近/不可能趕上攔截 ＋ 全遲到提醒 ----
+    function getEstimatedMinTrip(origin, dest, walkRatio) {
+      let base = 60;
+      if (origin === "家" && dest === "公司") base = 90;
+      else if (origin === "公司" && dest === "家") base = 90;
+      else if (["地研", "大C", "小C"].includes(dest) || ["地研", "大C", "小C"].includes(origin)) base = 75;
+      else if (dest === "年會" || origin === "年會") base = 55;
+      return Math.ceil(base * Math.max(1, (walkRatio || 1.1) / 1.1));
+    }
+
+    function getSmartArriveTime() {
+      const origin = document.getElementById("planOriginSelect")?.value || "";
+      const dest = document.getElementById("planDestSelect")?.value || "";
+      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
+      const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
+      const d = new Date(Date.now() + (minTrip + 5) * 60 * 1000); // 多留 5 分鐘餘裕
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+
+    function refreshArriveInputIfNeeded() {
+      if (planMode !== "arrive") return;
+      const input = document.getElementById("planArriveTime");
+      if (!input) return;
+      const origin = document.getElementById("planOriginSelect")?.value || "";
+      const dest = document.getElementById("planDestSelect")?.value || "";
+      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
+      const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
+
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const selMin = hhmmToMin(input.value);
+
+      if (selMin === null || selMin <= nowMin + Math.floor(minTrip * 0.7)) {
+        input.value = getSmartArriveTime();
+      }
+    }
+
+    // 1. 切換模式或更換起迄點時，自動更新為合理的抵達時間
+    document.querySelectorAll("[data-plan-mode]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        if (btn.dataset.planMode === "arrive") {
+          setTimeout(refreshArriveInputIfNeeded, 0);
+        }
+      });
+    });
+    document.getElementById("planOriginSelect")?.addEventListener("change", refreshArriveInputIfNeeded);
+    document.getElementById("planDestSelect")?.addEventListener("change", refreshArriveInputIfNeeded);
+
+    // 2. 按下計算前先做兩關檢查：時間已過 / 距離太近確定來不及
+    document.getElementById("calcPlanBtn")?.addEventListener("click", (e) => {
+      if (planMode !== "arrive") return;
+      const input = document.getElementById("planArriveTime");
+      const origin = document.getElementById("planOriginSelect")?.value || "";
+      const dest = document.getElementById("planDestSelect")?.value || "";
+      const walkRatio = parseFloat(document.getElementById("walkRatio")?.value) || 1.1;
+      const minTrip = getEstimatedMinTrip(origin, dest, walkRatio);
+
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const selMin = hhmmToMin(input?.value);
+      const resEl = document.getElementById("planResult");
+
+      if (selMin === null || selMin <= nowMin) {
+        e.stopImmediatePropagation();
+        resEl.innerHTML = `<div class="err-msg">⚠️ 設定的目標時間（${input?.value || "未填"}）已經過了，請重新選擇晚於現在的時間（建議至少設在 <strong>${getSmartArriveTime()}</strong> 之後）。</div>`;
+        return;
+      }
+
+      const remaining = selMin - nowMin;
+      if (remaining < minTrip) {
+        e.stopImmediatePropagation();
+        resEl.innerHTML = `
+          <div class="err-msg">
+            ⚠️ 距離目標時間（${input.value}）只剩 <strong>${remaining} 分鐘</strong>。<br />
+            「${origin} → ${dest}」通常至少需要約 <strong>${minTrip} 分鐘</strong>，現在出發已來不及。<br />
+            建議改設 <strong>${getSmartArriveTime()}</strong> 以後，或點此直接套用：
+            <button type="button" id="applySmartTimeBtn" style="margin-top:8px; padding:5px 10px; font-size:12px;">套用建議時間 ${getSmartArriveTime()}</button>
+          </div>`;
+        document.getElementById("applySmartTimeBtn")?.addEventListener("click", () => {
+          input.value = getSmartArriveTime();
+          resEl.innerHTML = `<div class="muted-msg">已更新為建議時間 ${input.value}，請再按一次「計算 Top 3 即時規劃建議」</div>`;
+        });
+      }
+    }, true);
+
+    // 3. 計算結果出來後，如果 3 個方案全部都遲到，自動在最上方補一條醒目總結
+    const planResultBox = document.getElementById("planResult");
+    if (planResultBox) {
+      new MutationObserver(() => {
+        if (planMode !== "arrive") return;
+        const cards = planResultBox.querySelectorAll(".transit-item");
+        if (cards.length === 0) return;
+        const lateCards = [...cards].filter(c => c.textContent.includes("可能晚"));
+        if (lateCards.length === cards.length && !planResultBox.querySelector("#allLateBanner")) {
+          const banner = document.createElement("div");
+          banner.id = "allLateBanner";
+          banner.className = "err-msg";
+          banner.style.fontWeight = "700";
+          banner.textContent = "🚨 依目前即時班次，所有備選方案皆可能遲到，建議優先選方案一並提早出門。";
+          planResultBox.prepend(banner);
+        }
+      }).observe(planResultBox, { childList: true });
+    }
+
   </script>
 </body>
 </html>
