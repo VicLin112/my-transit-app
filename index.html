@@ -518,7 +518,29 @@
     const STOP_SEQ_KEY = "yojun_stop_seq_cache_v1";
     const TRA_CACHE_KEY = "tra_badu_nuannuan_cache_v1";
     const TRA_JSON_URL = "./tra_badu_nuannuan.json";
+    const BUS_JSON_FILES = ["1061", "1062", "1088", "606", "787", "R86"];
+    const R86A_MANUAL_DEPS = ["06:28"]; // TDX 未收錄，手動補登
+    const busSchedulesCache = {};
 
+async function loadAllBusSchedules() {
+  await Promise.all(BUS_JSON_FILES.map(async (r) => {
+    try {
+      const res = await fetch(`./${r}.json`, { cache: "no-store" });
+      if (res.ok) busSchedulesCache[r] = await res.json();
+    } catch (_) {}
+  }));
+}
+loadAllBusSchedules();
+
+// 依今天是否為六日預設勾選假日（使用者仍可手動切換預查未來日期）
+(function initHolidayCheck() {
+  const el = document.getElementById("planIsHoliday");
+  if (!el) return;
+  const d = new Date().getDay();
+  el.checked = (d === 0 || d === 6);
+})();
+
+    
     const STATIC_TRA_BADU_WEST = [
       {TrainNo:"2133",type:"區間",dep:"05:08"},{TrainNo:"1117",type:"區間",dep:"05:34"},{TrainNo:"1123",type:"區間",dep:"05:58"},
       {TrainNo:"4103",type:"區間",dep:"06:10"},{TrainNo:"1121",type:"區間",dep:"06:26"},{TrainNo:"1007",type:"區間快",dep:"06:33"},
