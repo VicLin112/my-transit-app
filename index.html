@@ -1124,14 +1124,30 @@
     });
 
     function renderKlList(ignoreStopFilter = false) {
-      const container = document.getElementById("klList"), keyword = ignoreStopFilter ? "" : document.getElementById("klStopFilter").value.trim();
-      const filtered = cachedKlData.filter(item => item.direction === klDir && (!keyword || item.stopName.includes(keyword)));
-      if (filtered.length === 0) { container.innerHTML = `<div class="muted-msg">目前查無符合班次</div>`; return; }
-      container.innerHTML = filtered.slice(0, 60).map(item => {
-        const eta = formatBusEta(item), subTag = (item.subRoute && item.subRoute !== item.route) ? `<span class="subroute-tag">${item.subRoute}</span>` : "";
-        return `<div class="transit-item"><div class="transit-left"><div class="route-row"><span class="route-badge">${item.route}</span>${subTag}<span class="dir-tag ${item.direction === 0 ? "dir-out" : "dir-in"}">${item.dirText || (item.direction === 0 ? "A → B" : "B → A")}</span></div><div class="stop-title">${item.stopName}</div></div><div class="eta-badge ${eta.cls}">${eta.text}</div></div>`;
-      }).join("");
-    }
+  const container = document.getElementById("klList");
+  const keyword = ignoreStopFilter ? "" : document.getElementById("klStopFilter").value.trim();
+
+  let filtered = cachedKlData.filter(item => item.direction === klDir && (!keyword || item.stopName.includes(keyword)));
+  let hintHtml = "";
+
+  // 若 B→A 無資料，自動 fallback 顯示另一方向（處理 601 等循環線都標在 direction=0 的情況）
+  if (filtered.length === 0 && cachedKlData.length > 0) {
+    filtered = cachedKlData.filter(item => (!keyword || item.stopName.includes(keyword)));
+    hintHtml = `<div class="info-msg" style="margin-bottom:8px;">此路線的去返程在 TDX 共用同一方向（循環線），已自動為你顯示全部站序。</div>`;
+  }
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="muted-msg">目前查無符合班次</div>`;
+    return;
+  }
+
+  container.innerHTML = hintHtml + filtered.slice(0, 60).map(item => {
+    const eta = formatBusEta(item);
+    const subTag = (item.subRoute && item.subRoute !== item.route) ? `<span class="subroute-tag">${item.subRoute}</span>` : "";
+    return `<div class="transit-item"><div class="transit-left"><div class="route-row"><span class="route-badge">${item.route}</span>${subTag}<span class="dir-tag ${item.direction === 0 ? "dir-out" : "dir-in"}">${item.dirText || (item.direction === 0 ? "A → B" : "B → A")}</span></div><div class="stop-title">${item.stopName}</div></div><div class="eta-badge ${eta.cls}">${eta.text}</div></div>`;
+  }).join("");
+}
+
 
     async function loadKeelungBuses() {
       window.selectedKlRoute = null; window.renderKlRouteChips?.();
