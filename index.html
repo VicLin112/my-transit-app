@@ -1045,13 +1045,16 @@ if (planMode === "arrive") {
       try {
         const traList = await fetchTraTimetable("0920", 1);
         allTrains = traList.filter(t => t.Direction === 1 && isTpassAllowed(t))
-          .map(t => {
-            const depStr = (t.DepartureTime || t.ScheduledDepartureTime || "").slice(0, 5);
-            const waitDiff = diffMinutesFromBase(depStr, nowTotalMin);
-            return waitDiff >= 0 ? { ...t, depMin: nowTotalMin + waitDiff } : null;
-          })
-          .filter(Boolean)
-          .sort((a, b) => a.depMin - b.depMin);
+  .map(t => {
+    const depStr = (t.DepartureTime || t.ScheduledDepartureTime || "").slice(0, 5);
+    const depM = hhmmToMin(depStr);
+    if (depM === null) return null;
+    if (planMode === "arrive") return { ...t, depMin: depM };
+    const waitDiff = diffMinutesFromBase(depStr, nowTotalMin);
+    return waitDiff >= 0 ? { ...t, depMin: nowTotalMin + waitDiff } : null;
+  })
+  .filter(Boolean)
+  .sort((a, b) => a.depMin - b.depMin);
       } catch (err) { traWarnMsg = err.message; }
 
       let delayMap = null;
