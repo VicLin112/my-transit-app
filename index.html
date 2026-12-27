@@ -1130,41 +1130,24 @@ function renderKlList(ignoreStopFilter = false) {
   let filtered = cachedKlData.filter(item => item.direction === klDir && (!keyword || item.stopName.includes(keyword)));
   let hintHtml = "";
 
+  // 若 B→A 無資料（例如 601 循環線在 TDX 全標成 direction=0），保留完整站序顯示
   if (filtered.length === 0 && cachedKlData.length > 0) {
     filtered = cachedKlData.filter(item => (!keyword || item.stopName.includes(keyword)));
-    hintHtml = `<div class="info-msg" style="margin-bottom:8px;">此路線的去返程在 TDX 共用同一方向，已自動合併顯示（每站只留最快班次）。</div>`;
+    hintHtml = `<div class="info-msg" style="margin-bottom:8px;">此路線為循環／單向標記，已依站序完整顯示去返程（不去重）。</div>`;
   }
 
-  // 同一站名＋同路線去重：有 ETA 優先，皆有 ETA 時留最快抵達的那一筆
-  const dedupMap = new Map();
-  for (const item of filtered) {
-    const key = `${item.route}_${item.stopName}`;
-    const prev = dedupMap.get(key);
-    if (!prev) {
-      dedupMap.set(key, item);
-      continue;
-    }
-    const prevEta = prev.EstimateTime ?? Infinity;
-    const currEta = item.EstimateTime ?? Infinity;
-    if (currEta < prevEta) {
-      dedupMap.set(key, item);
-    }
-  }
-  const uniqueList = Array.from(dedupMap.values());
-
-  if (uniqueList.length === 0) {
+  if (filtered.length === 0) {
     container.innerHTML = `<div class="muted-msg">目前查無符合班次</div>`;
     return;
   }
 
-  container.innerHTML = hintHtml + uniqueList.slice(0, 60).map(item => {
+  // 直接保留完整站序，不進行 dedupMap 去重，才能同時看見去程與回程的同一站牌
+  container.innerHTML = hintHtml + filtered.slice(0, 120).map(item => {
     const eta = formatBusEta(item);
     const subTag = (item.subRoute && item.subRoute !== item.route) ? `<span class="subroute-tag">${item.subRoute}</span>` : "";
     return `<div class="transit-item"><div class="transit-left"><div class="route-row"><span class="route-badge">${item.route}</span>${subTag}<span class="dir-tag ${item.direction === 0 ? "dir-out" : "dir-in"}">${item.dirText || (item.direction === 0 ? "A → B" : "B → A")}</span></div><div class="stop-title">${item.stopName}</div></div><div class="eta-badge ${eta.cls}">${eta.text}</div></div>`;
   }).join("");
 }
-
-
 
     async function loadKeelungBuses() {
       window.selectedKlRoute = null; window.renderKlRouteChips?.();
