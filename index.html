@@ -913,20 +913,21 @@ loadAllBusSchedules();
       const busBuffer = parseInt(document.getElementById("busBufferMin")?.value, 10) || 5;
       const timeWindow = parseInt(document.getElementById("timeWindowMin")?.value, 10) || 30;
       const now = new Date(), nowTotalMin = now.getHours() * 60 + now.getMinutes();
-      const isWeekday = now.getDay() >= 1 && now.getDay() <= 5;
+      const isHoliday = document.getElementById("planIsHoliday")?.checked ?? (now.getDay() === 0 || now.getDay() === 6);
+      const isWeekday = !isHoliday;
       const peakLabel = isPeakHour(nowTotalMin, isWeekday) ? "尖峰" : "離峰";
       const mrtWaitMin = getMrtWaitBufferMin(nowTotalMin, isWeekday);
       const isReturningHome = dest === "家";
-
       let targetArrMin = null;
-      if (planMode === "arrive") {
-        const input = document.getElementById("planArriveTime");
-        targetArrMin = hhmmToMin(input?.value);
-        if (targetArrMin === null || targetArrMin <= nowTotalMin) {
-          resEl.innerHTML = `<div class="err-msg">⚠️ 設定的目標時間已過，建議改設 <strong>${getSmartArriveTime()}</strong> 之後。</div>`;
-          return;
-        }
-      }
+if (planMode === "arrive") {
+  const input = document.getElementById("planArriveTime");
+  targetArrMin = hhmmToMin(input?.value);
+  if (targetArrMin === null) {
+    resEl.innerHTML = `<div class="err-msg">⚠️ 請先選擇有效的目標抵達時間。</div>`;
+    return;
+  }
+}
+
 
       resEl.innerHTML = `<div class="muted-msg">正在計算轉乘動線與匹配台鐵時刻表...</div>`;
 
