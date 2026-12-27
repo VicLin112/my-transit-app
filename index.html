@@ -192,10 +192,17 @@
         <option value="家">終點：家（十六坑）</option>
       </select>
     </div>
-    <div class="row" id="planArriveRow" style="display:none;">
-      <input type="time" id="planArriveTime" value="19:00" style="flex:1;" />
-      <span style="align-self:center; font-size:13px; color:#64748b;">前準時抵達</span>
-    </div>
+    <div class="row" id="planArriveRow" style="display:none; flex-direction:column; gap:6px;">
+  <div style="display:flex; gap:8px; width:100%;">
+    <input type="time" id="planArriveTime" value="19:00" style="flex:1;" />
+    <span style="align-self:center; font-size:13px; color:#64748b;">前準時抵達</span>
+  </div>
+  <label style="display:inline-flex; align-items:center; gap:6px; margin-top:0; font-size:13px; font-weight:500; cursor:pointer;">
+    <input type="checkbox" id="planIsHoliday" style="width:16px; height:16px; margin:0;" />
+    <span>依假日班表計算（六日／國定假日，可預查未來幾天）</span>
+  </label>
+</div>
+
     <button id="calcPlanBtn" style="margin-top:10px; width:100%;">計算 Top 3 即時規劃建議</button>
     <div class="live-meta">
       去程僅走 <strong>八堵站 (0920)</strong>；返程回家支援 <strong>八堵 (0920) / 暖暖 (0930)</strong> 雙站（暖暖下車步行約 15 分鐘保底）。<br />
