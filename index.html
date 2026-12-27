@@ -950,7 +950,7 @@ if (planMode === "arrive") {
             const waitDiff = diffMinutesFromBase(depStr, nowTotalMin);
             if (waitDiff < 0 || waitDiff > 360) return;
 
-            if (t.stops?.["0930"]) {
+            if (t.stops?.["0930"] && /^4/.test(String(t.TrainNo).trim())) {
               const arrStr = (t.stops["0930"].arr || t.stops["0930"].dep || "").slice(0, 5);
               const rideMin = diffMinutesFromBase(arrStr, depMinRaw);
               if (rideMin >= 0 && rideMin <= 180) {
